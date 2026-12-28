@@ -8,6 +8,8 @@
 !/js/
 !/img/
 !/en/
+!/beheer/
+!/Start site en beheer.command
 !/bouw/
 /bouw/*
 !/bouw/*.py

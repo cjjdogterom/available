@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..800&amp;family=Funnel+Sans:wght@400..700&amp;display=swap">
-<link rel="stylesheet" href="css/style.css?v=34a6fc4b">
+<link rel="stylesheet" href="css/style.css?v=68c0ceed">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -27,7 +27,7 @@
 </header>
 <main id="inhoud" class="p-nieuw-aanbod">
 <section class="opening"><h1>Nieuw aanbod</h1><div><p class=lead>Met dit formulier schrijft u zich gratis in bij de SAP Expert Base.</p></div></section>
-<form id="formulier" data-onderwerp="Nieuw aanbod: {oneliner}" novalidate>
+<form id="formulier" data-soort="aanbod" data-onderwerp="Nieuw aanbod: {oneliner}" novalidate>
 <p class="uitleg">Velden met een sterretje zijn verplicht.</p>
 <section class="deel"><div><h2>Algemene gegevens</h2></div><div class="velden">
 <div class="veld breed moet" data-regel><label for="oneliner">One-liner</label><p class="hulp" id="hulp-oneliner">Hiermee staat u in de lijst van de SAP Expert Base.</p><input id="oneliner" name="oneliner" type="text" autocomplete="off" aria-describedby="hulp-oneliner fout-oneliner" required><p class="fout" id="fout-oneliner" hidden>Vat in één regel samen wat u doet.</p></div>
@@ -70,6 +70,7 @@
 </div></section>
 <div class="verstuur"><button class="knop" type="submit">Verstuur</button><button class="tekstknop" type="reset">Opnieuw</button></div>
 <div class="klaar" id="klaar" tabindex="-1" hidden><p data-klaar>Uw e-mailprogramma opent met de ingevulde gegevens. Gebeurt er niets? Kopieer dan de tekst en mail die naar <a data-mail href="mailto:info@sap-expertbase.nl">info@sap-expertbase.nl</a>.</p><button type="button" class="knop licht" id="kopieer">Kopieer de tekst</button></div>
+<div hidden><label>Dit veld leeg laten<input name="leeglaten" tabindex="-1" autocomplete="off"></label></div>
 </form>
 </main>
 <footer>
@@ -82,6 +83,6 @@
   <p class="merk" aria-hidden="true"><svg class="ketting" viewBox="0 0 76 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M2 5h5a7 7 0 0 1 0 14H2M74 5h-5a7 7 0 0 0 0 14h5M10 12h21M45 12h21"/><rect x="27" y="5" width="22" height="14" rx="7"/></svg><span>SAP Expert Base</span></p>
   <p>© 2000–2026 The SAP Expert Base, een product van Available Consultancy</p>
 </footer>
-<script src="js/main.js?v=7a47fdc8"></script>
+<script src="js/main.js?v=ee9757e9"></script>
 </body>
 </html>

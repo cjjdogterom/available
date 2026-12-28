@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..800&amp;family=Funnel+Sans:wght@400..700&amp;display=swap">
-<link rel="stylesheet" href="../css/style.css?v=34a6fc4b">
+<link rel="stylesheet" href="../css/style.css?v=68c0ceed">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
@@ -27,7 +27,7 @@
 </header>
 <main id="inhoud" class="p-gevonden">
 <section class="opening"><h1>Found</h1><div><p class=lead>Use this form to tell us you have found a <a href="consultants.html">consultant</a> in the SAP Expert Base.</p><p>We forward your details to the consultant as soon as possible. They will not appear in the SAP Expert Base. Would you like your request to be listed? Fill in the <a href="new-request.html">new request</a> form.</p></div></section>
-<form id="formulier" data-onderwerp="Interested in consultant {id}" novalidate>
+<form id="formulier" data-soort="interesse" data-onderwerp="Interested in consultant {id}" novalidate>
 <p class="uitleg">Fields with an asterisk are required.</p>
 <section class="deel"><div><h2>The consultant</h2></div><div class="velden">
 <div class="veld moet" data-regel data-kop="Consultant ID"><label for="id">ID of the consultant you found</label><input id="id" name="id" type="text" autocomplete="off" aria-describedby="fout-id" required><p class="fout" id="fout-id" hidden>Enter the ID of the consultant.</p></div>
@@ -44,6 +44,7 @@
 </div></section>
 <div class="verstuur"><button class="knop" type="submit">Send</button><button class="tekstknop" type="reset">Clear</button></div>
 <div class="klaar" id="klaar" tabindex="-1" hidden><p data-klaar>Your email program opens with the details filled in. Nothing happening? Copy the text and email it to <a data-mail href="mailto:info@sap-expertbase.nl">info@sap-expertbase.nl</a>.</p><button type="button" class="knop licht" id="kopieer">Copy the text</button></div>
+<div hidden><label>Leave this field empty<input name="leeglaten" tabindex="-1" autocomplete="off"></label></div>
 </form>
 </main>
 <footer>
@@ -56,6 +57,6 @@
   <p class="merk" aria-hidden="true"><svg class="ketting" viewBox="0 0 76 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M2 5h5a7 7 0 0 1 0 14H2M74 5h-5a7 7 0 0 0 0 14h5M10 12h21M45 12h21"/><rect x="27" y="5" width="22" height="14" rx="7"/></svg><span>SAP Expert Base</span></p>
   <p>© 2000–2026 The SAP Expert Base, a product of Available Consultancy</p>
 </footer>
-<script src="../js/main.js?v=7a47fdc8"></script>
+<script src="../js/main.js?v=ee9757e9"></script>
 </body>
 </html>

@@ -447,6 +447,7 @@ input:not([type=checkbox], [type=radio]):focus-visible, textarea:focus-visible, 
 .verstuur .knop { padding: 18px 44px; font-size: 1.1875rem; }
 .klaar { margin-top: 14px; background: var(--nacht); color: var(--wit); border-radius: 20px; padding: 30px; display: grid; gap: 18px; justify-items: start; }
 .klaar > p a { color: var(--goud); }
+.verstuur .knop:disabled { opacity: .55; cursor: default; }
 
 /* ---------- Voet ---------- */
 footer { border-radius: 24px 24px 0 0; background: var(--nacht); color: #BFCEE2; padding: clamp(44px, 5vw, 76px) var(--goot) 32px; }

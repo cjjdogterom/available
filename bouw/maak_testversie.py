@@ -59,6 +59,7 @@ ADRES = '''const adres = {
   zet: bewaarAdres,
   anders(a, q) { const naar = a.getAttribute('href').slice(1).split('?')[0]; a.setAttribute('href', `#${naar}${q}`); return naar; },
   mail(link, tekst) { document.getElementById('proeftekst').textContent = tekst; },
+  dien: () => Promise.reject(new Error('geen server')),
 };
 '''
 

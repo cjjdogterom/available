@@ -65,9 +65,14 @@ def t(nl, en):
     return nl if TAAL == 'nl' else en
 
 
-def k(w):
+def zin(w):
     """Tekst in de huidige taal; namen die in beide talen gelijk zijn staan er één keer."""
-    return escape(w if isinstance(w, str) else t(*w), quote=False)
+    return w if isinstance(w, str) else t(*w)
+
+
+def k(w):
+    """Hetzelfde als zin(), klaar om in de HTML te zetten."""
+    return escape(zin(w), quote=False)
 
 
 def naar(sleutel):
@@ -100,10 +105,27 @@ def telefoon():
 MODULE = {c: n for _, _, ms in GROEPEN for c, n in ms}
 GROEP = {c: g for g, _, ms in GROEPEN for c, _ in ms}
 BRANCHE, VORM, JAREN, AANTAL, PARTNER = map(dict, (BRANCHES, VORMEN, ERVARING, AANTALLEN, PARTNERS))
+NIET = ('Niet opgegeven', 'Not given')
 
 
 def maandjaar(jm):
-    return f'{MAANDEN[TAAL][jm[1] - 1]} {jm[0]}'
+    """(2027, 3) wordt maart 2027. Een echte inzending kan ook 'direct' zijn, of leeg."""
+    if jm == 'direct':
+        return t('Per direct', 'Immediately')
+    return f'{MAANDEN[TAAL][jm[1] - 1]} {jm[0]}' if jm else t('In overleg', 'By arrangement')
+
+
+def vanaf(jm):
+    """Voor midden in een zin: vanaf maart 2027, per direct of in overleg."""
+    return t('vanaf ', 'from ') + maandjaar(jm) if isinstance(jm, tuple) else klein(maandjaar(jm))
+
+
+def beschikbaar(d):
+    return f'{t("Beschikbaar", "Available")} {vanaf(d["van"])}'
+
+
+def plaats_vanaf(d):
+    return ', '.join(x for x in (zin(d['plaats']), vanaf(d['van'])) if x)
 
 
 def als_json(gegevens):
@@ -120,12 +142,19 @@ def opsomming(delen, woord=None):
     return delen[0] if len(delen) == 1 else f'{", ".join(delen[:-1])} {woord} {delen[-1]}'
 
 
-def dagen(n):
-    return t(f'{n} dagen per week', f'{n} days a week')
+def voltijd(d):
+    """Fulltime of parttime; bij een inzending staat het aantal dagen er niet altijd bij."""
+    soort = d.get('inzet') or (d['dagen'] and ('fulltime' if d['dagen'] == 5 else 'parttime'))
+    return {'fulltime': t('Fulltime', 'Full-time'), 'parttime': t('Parttime', 'Part-time')}.get(soort, t('In overleg', 'By arrangement'))
+
+
+def dagen(d):
+    n = d['dagen']
+    return t(f'{n} dag{"" if n == 1 else "en"} per week', f'{n} day{"" if n == 1 else "s"} a week') if n else voltijd(d)
 
 
 def vormen(d):
-    return opsomming([klein(k(VORM[v])) for v in d['vorm']])
+    return opsomming([klein(k(VORM[v])) for v in d['vorm']]) if d['vorm'] else ''
 
 
 def tel(lijst, veld, waarde):
@@ -175,9 +204,10 @@ def branchewiel(doel, bron):
     return wiel(naar(doel), BRANCHES, 'Industry Solutions', aantal)
 
 
-def voorbeeld(tekst=None):
+def voorbeeld(bron, tekst=None):
+    """De regel die zegt dat een lijst uit voorbeelden bestaat. Bij echte gegevens staat hij er niet."""
     tekst = tekst or t('Voorbeeldgegevens. Hier komt de actuele lijst.', 'Sample data. The live list will appear here.')
-    return f'<p class="voorbeeld">{tekst}</p>\n' if VOORBEELD else ''
+    return f'<p class="voorbeeld">{tekst}</p>\n' if any(d.get('voorbeeld', VOORBEELD) for d in bron) else ''
 
 
 def feiten(paren):
@@ -189,7 +219,7 @@ def rij(d, cellen, detail):
     data = ''.join(f' data-{naam}="{" ".join(d[veld])}"' for naam, veld in (('module', 'modules'), ('branche', 'branches'), ('vorm', 'vorm')) if veld in d)
     cel = ''.join(f'<td data-kop="{kop}">{w}</td>' for kop, w in cellen)
     return f'''<tbody data-id="{d['id']}"{data}>
-<tr class="rij"><th scope="row">{d['id']}</th><td class="wat"><button type="button" aria-expanded="true">{k(d['titel'])}</button></td>{cel}</tr>
+<tr class="rij"><th scope="row">{d['id']}</th><td><button type="button" aria-expanded="true">{k(d['titel'])}</button></td>{cel}</tr>
 <tr class="detail"><td colspan="{len(cellen) + 2}"><div>{detail}</div></td></tr>
 </tbody>
 '''
@@ -204,26 +234,34 @@ def branchenamen(d):
 
 
 def rij_vraag(d):
-    periode = f'{maandjaar(d["van"])} {t("tot en met", "to the end of")} {maandjaar(d["tot"])}' if d['tot'] else t(f'vanaf {maandjaar(d["van"])}', f'from {maandjaar(d["van"])}')
+    periode = f'{maandjaar(d["van"])} {t("tot en met", "to the end of")} {maandjaar(d["tot"])}' if d['tot'] else vanaf(d['van'])
     detail = (f'<div class="verhaal"><p>{k(d["tekst"])}</p>{knop("aanbod-op-vraag", t("Reageer op deze vraag", "Respond to this request"), "?id=" + d["id"])}</div>'
-              + feiten([(t('Periode', 'Period'), periode), (t('Inzet', 'Time'), dagen(d['dagen'])), (t('Dienstverband', 'Contract'), vormen(d)), modulenamen(d), branchenamen(d)]))
+              + feiten([(t('Periode', 'Period'), periode), (t('Inzet', 'Time'), dagen(d)), (t('Dienstverband', 'Contract'), vormen(d)), modulenamen(d), branchenamen(d)]))
     return rij(d, [('Modules', codes(d['modules'])), (t('Locatie', 'Location'), k(d['plaats'])), (t('Vanaf', 'From'), maandjaar(d['van']))], detail)
 
 
 def rij_aanbod(d):
     projecten = ''.join(f'<li>{k(p)}</li>' for p in d['projecten'])
-    detail = (f'<div class="verhaal"><h3>{t("Recente projecten", "Recent projects")}</h3><ul>{projecten}</ul>{knop("gevonden", t("Ik heb interesse", "I am interested"), "?id=" + d["id"])}</div>'
-              + feiten([modulenamen(d), branchenamen(d), (t('Inzet', 'Time'), dagen(d['dagen'])), (t('Dienstverband', 'Contract'), vormen(d)),
+    projecten = f'<h3>{t("Recente projecten", "Recent projects")}</h3><ul>{projecten}</ul>' if projecten else f'<p>{k(d["titel"])}</p>'
+    detail = (f'<div class="verhaal">{projecten}{knop("gevonden", t("Ik heb interesse", "I am interested"), "?id=" + d["id"])}</div>'
+              + feiten([modulenamen(d), branchenamen(d), (t('Inzet', 'Time'), dagen(d)), (t('Dienstverband', 'Contract'), vormen(d)),
                         (t('Gecertificeerd', 'Certified'), k(d['cert'])), (t('Opleiding', 'Education'), k(d['opleiding']))]))
-    return rij(d, [('Modules', codes(d['modules'])), (t('Ervaring', 'Experience'), k(JAREN[d['ervaring']])), (t('Beschikbaar', 'Available'), maandjaar(d['van'])),
-                   (t('Inzetbaar', 'Time'), t('Fulltime', 'Full-time') if d['dagen'] == 5 else t('Parttime', 'Part-time'))], detail)
+    return rij(d, [('Modules', codes(d['modules'])), (t('Ervaring', 'Experience'), k(JAREN.get(d['ervaring'], NIET))), (t('Beschikbaar', 'Available'), maandjaar(d['van'])),
+                   (t('Inzetbaar', 'Time'), voltijd(d))], detail)
+
+
+def homepage(d):
+    if not d['web']:
+        return t('Op aanvraag', 'On request')
+    naam = escape(d['web']).replace('.', '.<wbr>', 1)
+    return naam if d.get('voorbeeld', VOORBEELD) else f'<a href="https://{escape(d["web"])}" rel="noopener nofollow">{naam}</a>'
 
 
 def rij_bedrijf(d):
     onderwerp = t(f'Contact met bedrijf {d["id"]}', f'Contact with company {d["id"]}')
     detail = (f'<div class="verhaal"><p>{k(d["tekst"])}</p>{mail(t("Vraag contact aan", "Ask for contact details"), onderwerp, "knop")}</div>' + feiten([branchenamen(d), modulenamen(d)]))
-    return rij(d, [(t('Plaats', 'Location'), k(d['plaats'])), (t('Aantal', 'Size'), k(AANTAL[d['aantal']])), ('Partner', k(PARTNER[d['partner']]).replace('iepartner', 'ie&shy;partner')),
-                   ('Homepage', d['web'].replace('.', '.<wbr>', 1) if d['web'] else t('Op aanvraag', 'On request'))], detail)
+    return rij(d, [(t('Plaats', 'Location'), k(d['plaats'])), (t('Aantal', 'Size'), k(AANTAL.get(d['aantal'], NIET))), ('Partner', k(PARTNER.get(d['partner'], NIET)).replace('iepartner', 'ie&shy;partner')),
+                   ('Homepage', homepage(d))], detail)
 
 
 def keuzelijst(naam, label, paren, alles):
@@ -249,15 +287,15 @@ def modulestrook():
 PIJL = {'eerste': 'M5 4v12M15 4l-6 6 6 6', 'vorige': 'm13 4-6 6 6 6', 'volgende': 'm7 4 6 6-6 6', 'laatste': 'M15 4v12M5 4l6 6-6 6'}
 
 
-def lijst(koppen, rijen, filter, *, een, meer, leeg, detail):
+def lijst(koppen, bron, rij, filter, *, een, meer, leeg, detail):
     blad = dict(zip(PIJL, t(('Eerste bladzijde', 'Vorige bladzijde', 'Volgende bladzijde', 'Laatste bladzijde'), ('First page', 'Previous page', 'Next page', 'Last page'))))
     bladknoppen = ''.join(f'<button type="button" data-blad="{b}" aria-label="{blad[b]}"><svg viewBox="0 0 20 20"><path d="{d}"/></svg></button>' for b, d in PIJL.items())
     return f'''<section class="lijst" data-lijst data-per="{PER_BLAD}" data-een="{een}" data-meer="{meer}" data-voor="{t('voor', 'for')}">
   <div class="filters">{modulestrook()}{filter}</div>
-  <div class="lijst-top"><h2 class="stand" aria-live="polite"></h2>{voorbeeld()}</div>
+  <div class="lijst-top"><h2 class="stand" aria-live="polite"></h2>{voorbeeld(bron)}</div>
   <table>
 <thead><tr>{''.join(f'<th scope="col">{x}</th>' for x in ('ID', *koppen))}</tr></thead>
-{''.join(rijen)}</table>
+{''.join(map(rij, bron))}</table>
   <div class="leeg" hidden><p>{leeg}</p><button class="tekstknop" type="button" data-wis>{t('Toon alles', 'Show all')}</button></div>
   <div class="lijst-onder">
     <form class="op-id" data-op-id novalidate>
@@ -338,13 +376,14 @@ def persoonlijk(uitleg):
                 veld('telefoon', t('Telefoon', 'Phone'), soort='tel', auto='tel'), v_email(), uitleg=uitleg)
 
 
-def formulier(onderwerp, *delen):
+def formulier(soort, onderwerp, *delen):
     klaar = t('Uw e-mailprogramma opent met de ingevulde gegevens. Gebeurt er niets? Kopieer dan de tekst en mail die naar',
               'Your email program opens with the details filled in. Nothing happening? Copy the text and email it to')
-    return f'''<form id="formulier" data-onderwerp="{onderwerp}" novalidate>
+    return f'''<form id="formulier" data-soort="{soort}" data-onderwerp="{onderwerp}" novalidate>
 <p class="uitleg">{t('Velden met een sterretje zijn verplicht.', 'Fields with an asterisk are required.')}</p>
 {''.join(delen)}<div class="verstuur"><button class="knop" type="submit">{t('Verstuur', 'Send')}</button><button class="tekstknop" type="reset">{t('Opnieuw', 'Clear')}</button></div>
 <div class="klaar" id="klaar" tabindex="-1" hidden><p data-klaar>{klaar} {mail()}.</p><button type="button" class="knop licht" id="kopieer">{t('Kopieer de tekst', 'Copy the text')}</button></div>
+<div hidden><label>{t('Dit veld leeg laten', 'Leave this field empty')}<input name="leeglaten" tabindex="-1" autocomplete="off"></label></div>
 </form>
 '''
 
@@ -358,14 +397,14 @@ def zoekbalk():
 def vinder():
     """Het moduleoverzicht met ernaast de uitslag. Zonder script zijn de tegels gewone links naar de lijst."""
     def items(bron, bij):
-        return [dict(id=d['id'], titel=t(*d['titel']), modules=d['modules'], bij=bij(d)) for d in bron]
+        return [dict(id=d['id'], titel=zin(d['titel']), modules=d['modules'], bij=bij(d)) for d in bron]
     soorten = {
         'aanbod': dict(kies='Consultants', zin=t('Consultants voor', 'Consultants for'), alle=t('Bekijk in de lijst', 'View in the list'), leeg=t('Op dit moment staat er geen consultant voor deze module in de lijst.', 'There is no consultant for this module in the list right now.'),
-                       doe=t('Plaats een nieuwe vraag', 'Post a new request'), doeurl=naar('nieuwe-vraag'), items=items(AANBOD, lambda d: t(f'Beschikbaar vanaf {maandjaar(d["van"])}', f'Available from {maandjaar(d["van"])}'))),
+                       doe=t('Plaats een nieuwe vraag', 'Post a new request'), doeurl=naar('nieuwe-vraag'), items=items(AANBOD, beschikbaar)),
         'vraag': dict(kies=t('Opdrachten', 'Assignments'), zin=t('Opdrachten in', 'Assignments in'), alle=t('Bekijk in de lijst', 'View in the list'), leeg=t('Op dit moment is er geen vraag naar deze module.', 'There is no request for this module right now.'),
-                      doe=t('Schrijf u gratis in', 'Register for free'), doeurl=naar('nieuw-aanbod'), items=items(VRAAG, lambda d: t(*d['plaats']) + t(', vanaf ', ', from ') + maandjaar(d['van']))),
+                      doe=t('Schrijf u gratis in', 'Register for free'), doeurl=naar('nieuw-aanbod'), items=items(VRAAG, plaats_vanaf)),
         'bedrijven': dict(kies=t('Bedrijven', 'Companies'), zin=t('Bedrijven voor', 'Companies for'), alle=t('Bekijk in de lijst', 'View in the list'), leeg=t('Op dit moment staat er geen bedrijf voor deze module in de lijst.', 'There is no company for this module in the list right now.'),
-                          doe=t('Registreer uw bedrijf', 'Register your company'), doeurl=naar('nieuw-bedrijf'), items=items(BEDRIJVEN, lambda d: t(*d['plaats']))),
+                          doe=t('Registreer uw bedrijf', 'Register your company'), doeurl=naar('nieuw-bedrijf'), items=items(BEDRIJVEN, lambda d: zin(d['plaats']))),
     }
     for s in soorten:
         soorten[s]['url'] = naar(s)
@@ -384,8 +423,8 @@ def koppels(aantal):
     for v in VRAAG:
         groep = GROEP[v['modules'][0]]
         gelijk = lambda c: (len(set(v['modules']) & set(c['modules'])), len(set(v['branches']) & set(c['branches'])))
-        beste = max(AANBOD, key=gelijk)
-        if groep not in gehad and gelijk(beste)[0]:
+        beste = max(AANBOD, key=gelijk, default=None)
+        if beste and groep not in gehad and gelijk(beste)[0]:
             gehad.add(groep)
             uit.append((v, beste, [m for m in v['modules'] if m in beste['modules']]))
     return uit[:aantal]
@@ -393,9 +432,9 @@ def koppels(aantal):
 
 def koppel(v, c, samen):
     """Een aanvraag en een consultant, verbonden door de modules die ze gemeen hebben."""
-    return f'''<a href="{naar('vraag')}?id={v['id']}"><b>{k(v['titel'])}</b><span>{k(v['plaats'])}, {t('vanaf', 'from')} {maandjaar(v['van'])}</span></a>
+    return f'''<a href="{naar('vraag')}?id={v['id']}"><b>{k(v['titel'])}</b><span>{k(plaats_vanaf(v))}</span></a>
 <div>{ketting()}{codes(samen)}</div>
-<a href="{naar('aanbod')}?id={c['id']}"><b>{k(c['titel'])}</b><span>{t('Beschikbaar vanaf', 'Available from')} {maandjaar(c['van'])}</span></a>'''
+<a href="{naar('aanbod')}?id={c['id']}"><b>{k(c['titel'])}</b><span>{beschikbaar(c)}</span></a>'''
 
 
 def proefje(soort, bron):
@@ -403,17 +442,30 @@ def proefje(soort, bron):
     return '<ul class="proefje">' + ''.join(f'<li><a href="{naar(soort)}?id={d["id"]}"><b>{k(d["titel"])}</b>{codes(d["modules"][:2])}</a></li>' for d in bron) + '</ul>'
 
 
+def twee(bron, *welke):
+    """Twee regels voor de voorpagina: liefst de aangewezen regels, anders de eerste twee."""
+    return [bron[i] for i in welke] if len(bron) > max(welke) else bron[:2]
+
+
 def p_home():
-    eerste, *rest = koppels(5)
+    paren = koppels(5)
+    match, rest = ''.join(f'<div class="match">{koppel(*x)}</div>' for x in paren[:1]), paren[1:]
     rijen = ''.join(f'<li>{koppel(*x)}</li>' for x in rest)
     vormlijst = ''.join(f'<li><a href="{naar("vraag")}?vorm={v}"><b>{k(n)}</b><span>{aanvragen(tel(VRAAG, "vorm", v))}</span></a></li>' for v, n in VORMEN)
+    gekoppeld = f'''<section class="koppels">
+  <div class="kopregel"><h2>{t('Wij koppelen vraag aan aanbod', 'We link requests to consultants')}</h2>
+  <p>{t('Wat een opdrachtgever zoekt en wie daarbij past: de module is de schakel.', 'What a client needs and who fits the job: the module is the link.')}</p></div>
+  <ul>{rijen}</ul>
+  {voorbeeld(VRAAG + AANBOD, t('Deze aanvragen en consultants zijn voorbeelden.', 'These requests and consultants are samples.'))}</section>
+
+''' if rest else ''
     return f'''<section class="held">
 <div class="held-kop"><div><h1>{t('Vraag en aanbod van SAP-consultants', 'Where SAP requests meet consultants')}</h1>
 <p class="lead">{t('De database met de beste SAP-consultants van Nederland. Schrijf u vandaag nog in, dat is gratis.', 'The database with the best SAP consultants in the Netherlands. Register today, it is free.')}</p>
 <div class="acties">{knop('nieuwe-vraag', t('Plaats een vraag', 'Post a request'))}{knop('nieuw-aanbod', t('Schrijf u in', 'Register'), klasse=' licht')}</div></div>
-<div class="match">{koppel(*eerste)}</div></div>
+{match}</div>
 {vinder()}
-<div class="held-voet">{zoekbalk()}{voorbeeld(t('De aantallen en namen zijn voorbeelden.', 'The numbers and names are samples.'))}</div>
+<div class="held-voet">{zoekbalk()}{voorbeeld(VRAAG + AANBOD + BEDRIJVEN, t('De aantallen en namen zijn voorbeelden.', 'The numbers and names are samples.'))}</div>
 </section>
 
 <section class="welkom">
@@ -422,21 +474,15 @@ def p_home():
                     f'The SAP Expert Base is the place on the internet where {a("vraag", "requests")} for SAP consultancy and available {a("aanbod", "consultants")} come together.')}</p>
   <div class="wegen">
     <div><h3>{t('U zoekt een consultant', 'You need a consultant')}</h3><p>{t(f'Een consultant met de juiste expertise vindt u door te {a("zoek-module", "zoeken per module")} of {a("zoek-branche", "per Industry Solution")}. Staat de juiste expertise er niet bij? Laat ons weten wie u zoekt.',
-        f'To find a consultant with the right expertise, {a("zoek-module", "search by module")} or {a("zoek-branche", "by Industry Solution")}. Is the expertise you need not listed? Tell us who you are looking for.')}</p>{knop('nieuwe-vraag', t('Nieuwe vraag', 'New request'), klasse=' licht')}{proefje('aanbod', (AANBOD[3], AANBOD[5]))}</div>
+        f'To find a consultant with the right expertise, {a("zoek-module", "search by module")} or {a("zoek-branche", "by Industry Solution")}. Is the expertise you need not listed? Tell us who you are looking for.')}</p>{knop('nieuwe-vraag', t('Nieuwe vraag', 'New request'), klasse=' licht')}{proefje('aanbod', twee(AANBOD, 3, 5))}</div>
     <div><h3>{t('U bent SAP-consultant', 'You are an SAP consultant')}</h3><p>{t(f'Bekijk de {a("vraag", "actuele vraag")} of {a("zoek-opdracht", "zoek een nieuwe baan of opdracht")}. Met een inschrijving kunnen opdrachtgevers ook u vinden.',
-        f'View the {a("vraag", "current requests")} or {a("zoek-opdracht", "search for a new job or assignment")}. Once you register, clients can find you too.')}</p>{knop('nieuw-aanbod', t('Nieuw aanbod', 'New profile'), klasse=' licht')}{proefje('vraag', (VRAAG[3], VRAAG[6]))}</div>
+        f'View the {a("vraag", "current requests")} or {a("zoek-opdracht", "search for a new job or assignment")}. Once you register, clients can find you too.')}</p>{knop('nieuw-aanbod', t('Nieuw aanbod', 'New profile'), klasse=' licht')}{proefje('vraag', twee(VRAAG, 3, 6))}</div>
     <div><h3>{t('U heeft een SAP-bedrijf', 'You run an SAP company')}</h3><p>{t(f'Op de {a("bedrijven", "bedrijvenpagina")} staan bedrijven die gespecialiseerd zijn in SAP-implementaties. U kunt uw eigen bedrijf registreren.',
         f'The {a("bedrijven", "companies page")} lists companies that specialise in SAP implementations. You can register your own company.')}</p>{knop('nieuw-bedrijf', t('Nieuw bedrijf', 'New company'), klasse=' licht')}{proefje('bedrijven', BEDRIJVEN[:2])}</div>
   </div>
 </section>
 
-<section class="koppels">
-  <div class="kopregel"><h2>{t('Wij koppelen vraag aan aanbod', 'We link requests to consultants')}</h2>
-  <p>{t('Wat een opdrachtgever zoekt en wie daarbij past: de module is de schakel.', 'What a client needs and who fits the job: the module is the link.')}</p></div>
-  <ul>{rijen}</ul>
-  {voorbeeld(t('Deze aanvragen en consultants zijn voorbeelden.', 'These requests and consultants are samples.'))}</section>
-
-<section class="gratis">
+{gekoppeld}<section class="gratis">
   <div><h2>{t('No cure, no pay', 'No cure, no pay')}</h2>
   <p class="lead">{t(f'Een {a("nieuwe-vraag", "nieuwe vraag")} of {a("nieuw-aanbod", "nieuw aanbod")} plaatsen is gratis. Wij vragen pas een bemiddelingsfee als opdrachtgever en consultant het eens zijn.',
                     f'Posting a {a("nieuwe-vraag", "new request")} or a {a("nieuw-aanbod", "new profile")} is free. We only charge a placement fee once client and consultant have reached an agreement.')}</p></div>
@@ -466,7 +512,7 @@ def p_vraag():
         t(f'Wilt u reageren op een van deze aanvragen? Gebruik dan het {a("aanbod-op-vraag", "formulier aanbod op vraag")}. Ook als uw SAP-expertise hier niet gevraagd wordt, kunt u zich kosteloos {a("nieuw-aanbod", "aanmelden")}.',
           f'Would you like to respond to one of these requests? Use the {a("aanbod-op-vraag", "response form")}. If your SAP expertise is not listed here, you can still {a("nieuw-aanbod", "register")} free of charge.'),
         extra=knop('nieuwe-vraag', t('Plaats gratis een nieuwe vraag', 'Post a new request for free'))) + lijst(
-        (t('Gezocht', 'Looking for'), 'Modules', t('Locatie', 'Location'), t('Vanaf', 'From')), map(rij_vraag, VRAAG), f_vorm(), een=t('aanvraag', 'request'), meer=t('aanvragen', 'requests'),
+        (t('Gezocht', 'Looking for'), 'Modules', t('Locatie', 'Location'), t('Vanaf', 'From')), VRAAG, rij_vraag, f_vorm(), een=t('aanvraag', 'request'), meer=t('aanvragen', 'requests'),
         leeg=t('Er is geen vraag gevonden die aan uw zoekcriteria voldoet.', 'No request matches your search.'), detail=t('Voor details van een vraag vult u hier het ID in:', 'For the details of a request, enter its ID here:'))
 
 
@@ -476,13 +522,13 @@ def p_aanbod():
         t(f'Heeft u interesse in een van deze consultants? Laat het ons weten met het {a("gevonden", "formulier gevonden")}. Staat de juiste expertise er niet bij, plaats dan een {a("nieuwe-vraag", "nieuwe vraag")}.',
           f'Are you interested in one of these consultants? Let us know with the {a("gevonden", "consultant found form")}. If the expertise you need is not listed, post a {a("nieuwe-vraag", "new request")}.'),
         extra=knop('nieuw-aanbod', t('Meld u gratis aan als consultant', 'Register as a consultant for free'))) + lijst(
-        ('One-liner', 'Modules', t('Ervaring', 'Experience'), t('Beschikbaar', 'Available'), t('Inzetbaar', 'Time')), map(rij_aanbod, AANBOD), f_branche(), een='consultant', meer='consultants',
+        ('One-liner', 'Modules', t('Ervaring', 'Experience'), t('Beschikbaar', 'Available'), t('Inzetbaar', 'Time')), AANBOD, rij_aanbod, f_branche(), een='consultant', meer='consultants',
         leeg=t('Er is geen consultant gevonden die aan uw zoekcriteria voldoet.', 'No consultant matches your search.'), detail=t('Voor details van een consultant vult u hier het ID in:', 'For the details of a consultant, enter the ID here:'))
 
 
 def p_bedrijven():
-    namen = [d for d in BEDRIJVEN if d['partner'] != 'onafhankelijk'][:3]
-    logos = ''.join(f'<li><a href="?id={d["id"]}"><b>{k(d["titel"])}</b><span>{k(PARTNER[d["partner"]])}</span></a></li>' for d in namen)
+    namen = [d for d in BEDRIJVEN if d.get('aanbevolen', d['partner'] != 'onafhankelijk')][:3]
+    logos = ''.join(f'<li><a href="?id={d["id"]}"><b>{k(d["titel"])}</b><span>{k(PARTNER.get(d["partner"], ""))}</span></a></li>' for d in namen)
     return opening(t('Bedrijven', 'Companies'),
         t(f'Op deze pagina vindt u bedrijven die gespecialiseerd zijn in SAP-implementaties. U kunt ook {a("zoek-bedrijf", "een bedrijf zoeken per Industry Solution of branche")}.', f'On this page you will find companies that specialise in SAP implementations. You can also {a("zoek-bedrijf", "search for a company by Industry Solution")}.'),
         t('Zoekt u een goede implementatiepartner? Kijk dan eerst bij de bedrijven die de SAP Expert Base aanbeveelt.', 'Looking for a good implementation partner? Start with the companies recommended by the SAP Expert Base.'),
@@ -490,7 +536,7 @@ def p_bedrijven():
   <h2>{t('Aanbevolen bedrijven', 'Recommended companies')}</h2>
   <ul>{logos}<li class="uw"><a href="{naar('nieuw-bedrijf')}"><b>{t('Hier uw logo?', 'Your logo here?')}</b></a></li></ul>
 </section>
-''' + lijst((t('Bedrijf', 'Company'), t('Plaats', 'Location'), t('Aantal', 'Size'), 'Partner', 'Homepage'), map(rij_bedrijf, BEDRIJVEN), f_branche(), een=t('bedrijf', 'company'), meer=t('bedrijven', 'companies'),
+''' + lijst((t('Bedrijf', 'Company'), t('Plaats', 'Location'), t('Aantal', 'Size'), 'Partner', 'Homepage'), BEDRIJVEN, rij_bedrijf, f_branche(), een=t('bedrijf', 'company'), meer=t('bedrijven', 'companies'),
             leeg=t('Er is geen bedrijf gevonden dat aan uw zoekcriteria voldoet.', 'No company matches your search.'), detail=t('Voor details van een bedrijf vult u hier het ID in:', 'For the details of a company, enter its ID here:'))
 
 
@@ -518,11 +564,11 @@ def p_zoeken():
 
 def p_zoek_module():
     return zoekpagina('zoek-module', t('Zoeken per module', 'Search by module'), t(f'Ik zoek consultants gespecialiseerd in een module. Klik op een module, of bekijk {a("aanbod", "alle modules")}.', f'I am looking for consultants specialising in a module. Click a module, or view {a("aanbod", "all modules")}.'),
-                      f'<section class="heelbord">{bord("aanbod", AANBOD)}{voorbeeld(t("De aantallen zijn voorbeelden.", "The numbers are samples."))}</section>\n')
+                      f'<section class="heelbord">{bord("aanbod", AANBOD)}{voorbeeld(AANBOD, t("De aantallen zijn voorbeelden.", "The numbers are samples."))}</section>\n')
 
 
 def branchezoeker(sleutel, kop, uitleg, doel, bron):
-    return zoekpagina(sleutel, kop, uitleg, f'<section class="gebieden"><div>{branchelijst(doel, bron)}{voorbeeld(t("De aantallen zijn voorbeelden.", "The numbers are samples."))}</div>{branchewiel(doel, bron)}</section>\n')
+    return zoekpagina(sleutel, kop, uitleg, f'<section class="gebieden"><div>{branchelijst(doel, bron)}{voorbeeld(bron, t("De aantallen zijn voorbeelden.", "The numbers are samples."))}</div>{branchewiel(doel, bron)}</section>\n')
 
 
 def p_zoek_branche():
@@ -540,7 +586,7 @@ def p_zoek_opdracht():
            'tijdelijk': ('Ik zoek een tijdelijk dienstverband', 'I am looking for fixed-term employment')}
     rijen = ''.join(f'<li><a href="{naar("vraag")}?vorm={v}"><b>{k(zin[v])}</b><span>{aanvragen(tel(VRAAG, "vorm", v))}</span></a></li>' for v, _ in VORMEN)
     return zoekpagina('zoek-opdracht', t('Baan of opdracht', 'Job or assignment'), t('Zoek in de SAP Expert Base naar een nieuwe baan of opdracht.', 'Search the SAP Expert Base for a new job or assignment.'),
-                      f'<section class="soorten"><ul class="vormlijst">{rijen}</ul>{voorbeeld(t("De aantallen zijn voorbeelden.", "The numbers are samples."))}</section>\n')
+                      f'<section class="soorten"><ul class="vormlijst">{rijen}</ul>{voorbeeld(VRAAG, t("De aantallen zijn voorbeelden.", "The numbers are samples."))}</section>\n')
 
 
 def p_zoek_tekst():
@@ -548,12 +594,12 @@ def p_zoek_tekst():
     for soort, bron, naam in (('vraag', VRAAG, t('Vraag', 'Request')), ('aanbod', AANBOD, 'Consultant'), ('bedrijven', BEDRIJVEN, t('Bedrijf', 'Company'))):
         for d in bron:
             extra = [d[v] for v in ('tekst', 'plaats', 'cert', 'opleiding') if v in d] + d.get('projecten', []) + [VORM[v] for v in d.get('vorm', [])]
-            woorden = [t(*d['titel']), *(x if isinstance(x, str) else t(*x) for x in extra), *(MODULE[m] for m in d['modules']), *(BRANCHE[b] for b in d['branches']), d['id']]
-            index.append(dict(soort=naam, id=d['id'], titel=t(*d['titel']), bij=t(*d['plaats']) if 'plaats' in d else maandjaar(d['van']), url=f'{naar(soort)}?id={d["id"]}', tekst=' '.join(woorden).lower()))
+            woorden = [zin(d['titel']), *map(zin, extra), *(MODULE[m] for m in d['modules']), *(BRANCHE[b] for b in d['branches']), d['id']]
+            index.append(dict(soort=naam, id=d['id'], titel=zin(d['titel']), bij=zin(d['plaats']) if 'plaats' in d else maandjaar(d['van']), url=f'{naar(soort)}?id={d["id"]}', tekst=' '.join(woorden).lower()))
     return zoekpagina('zoek-tekst', t('Zoeken op tekst', 'Full-text search'), t('Zoek naar woorden die in de SAP Expert Base voorkomen. U kunt ze combineren met AND, OR en NOT.', 'Search for words that appear in the SAP Expert Base. You can combine them with AND, OR and NOT.'), f'''<section class="tekstzoeker" data-zoeker>
   <form role="search" novalidate><label for="zoek">{t('Zoek naar', 'Search for')}</label><div><input id="zoek" name="zoek" type="search" autocomplete="off" placeholder="{t('Bijvoorbeeld FI AND Eindhoven', 'For example FI AND Eindhoven')}"><button class="knop" type="submit">{t('Vind', 'Find')}</button><button class="tekstknop" type="reset">{t('Opnieuw', 'Clear')}</button></div></form>
   <p class="stand" aria-live="polite"></p><ul class="treffers"></ul>
-  {voorbeeld()}<script type="application/json">{als_json(index)}</script>
+  {voorbeeld(VRAAG + AANBOD + BEDRIJVEN)}<script type="application/json">{als_json(index)}</script>
 </section>
 ''')
 
@@ -617,7 +663,7 @@ def p_voorwaarden():
 
 def p_nieuwe_vraag():
     return opening(t('Nieuwe vraag', 'New request'), t('Met dit formulier maakt u uw vraag naar SAP-consultants kenbaar. Dat is gratis.', 'Use this form to tell us which SAP consultants you are looking for. It is free.')) + formulier(
-        t('Nieuwe vraag: {bedrijf}', 'New request: {bedrijf}'), bedrijfsgegevens(),
+        'vraag', t('Nieuwe vraag: {bedrijf}', 'New request: {bedrijf}'), bedrijfsgegevens(),
         deel(t('De vraag', 'Your request'),
              keus('vorm', t('Wat voor dienstverband kunt u bieden?', 'What type of contract can you offer?'), [(v, k(n)) for v, n in VORMEN], kop=t('Dienstverband', 'Contract')),
              veld('locatie', t('Locatie', 'Location'), breed=True), veld('van', t('Van', 'From'), hulp=t('Bijvoorbeeld maart 2027', 'For example March 2027')), veld('tot', t('Tot', 'Until'), hulp=t('Leeg laten als dat nog open is', 'Leave empty if still open')),
@@ -627,13 +673,13 @@ def p_nieuwe_vraag():
 
 def p_nieuw_aanbod():
     return opening(t('Nieuw aanbod', 'New profile'), t('Met dit formulier schrijft u zich gratis in bij de SAP Expert Base.', 'Use this form to register with the SAP Expert Base, free of charge.')) + formulier(
-        t('Nieuw aanbod: {oneliner}', 'New profile: {oneliner}'), profielvelden(t('Hiermee staat u in de lijst van de SAP Expert Base.', 'This is how you appear in the SAP Expert Base list.')),
+        'aanbod', t('Nieuw aanbod: {oneliner}', 'New profile: {oneliner}'), profielvelden(t('Hiermee staat u in de lijst van de SAP Expert Base.', 'This is how you appear in the SAP Expert Base list.')),
         persoonlijk(t('Deze gegevens behandelen wij vertrouwelijk. Ze komen niet in de SAP Expert Base te staan.', 'We treat these details as confidential. They will not appear in the SAP Expert Base.')))
 
 
 def p_nieuw_bedrijf():
     return opening(t('Nieuw bedrijf', 'New company'), t('Met dit formulier schrijft u uw bedrijf in bij de bedrijvendatabase van de SAP Expert Base.', 'Use this form to add your company to the SAP Expert Base company database.')) + formulier(
-        t('Nieuw bedrijf: {bedrijf}', 'New company: {bedrijf}'), bedrijfsgegevens(),
+        'bedrijf', t('Nieuw bedrijf: {bedrijf}', 'New company: {bedrijf}'), bedrijfsgegevens(),
         deel(t('Ervaring', 'Experience'),
              keus('branches', t('In welke branches (Industry Solutions) heeft u ervaring?', 'Which industries (Industry Solutions) do you have experience in?'), [(b, k(n)) for b, n in BRANCHES], kop=t('Branches', 'Industries'), raster=True),
              keus('aantal', t('Hoeveel SAP-consultants heeft u?', 'How many SAP consultants do you have?'), [(w, k(n)) for w, n in AANTALLEN], soort='radio', kop=t('Aantal SAP-consultants', 'Number of SAP consultants')),
@@ -650,7 +696,7 @@ def p_aanbod_op_vraag():
         t(f'Met dit formulier reageert u op een {a("vraag", "vraag")} uit de SAP Expert Base.', f'Use this form to respond to a {a("vraag", "request")} in the SAP Expert Base.'),
         t(f'Wij sturen uw gegevens zo snel mogelijk naar de opdrachtgever. Ze komen niet in de SAP Expert Base te staan. Wilt u zich ook inschrijven? Vul dan het formulier {a("nieuw-aanbod", "nieuw aanbod")} in.',
           f'We forward your details to the client as soon as possible. They will not appear in the SAP Expert Base. Would you like to register as well? Fill in the {a("nieuw-aanbod", "new profile")} form.')) + formulier(
-        t('Aanbod op vraag {id}', 'Response to request {id}'), deel(t('De vraag', 'The request'), v_id(t('Reactie op vraag', 'Response to request'), t('Ik reageer op vraag-ID', 'I am responding to request ID'), t('Vul het ID van de vraag in.', 'Enter the ID of the request.'))),
+        'reactie', t('Aanbod op vraag {id}', 'Response to request {id}'), deel(t('De vraag', 'The request'), v_id(t('Reactie op vraag', 'Response to request'), t('Ik reageer op vraag-ID', 'I am responding to request ID'), t('Vul het ID van de vraag in.', 'Enter the ID of the request.'))),
         profielvelden(t('Hiermee presenteert u zich aan de opdrachtgever.', 'This is how you present yourself to the client.')), persoonlijk(t('Deze gegevens behandelen wij vertrouwelijk.', 'We treat these details as confidential.')))
 
 
@@ -659,7 +705,7 @@ def p_gevonden():
         t(f'Met dit formulier reageert u op {a("aanbod", "aanbod")} uit de SAP Expert Base.', f'Use this form to tell us you have found a {a("aanbod", "consultant")} in the SAP Expert Base.'),
         t(f'Wij sturen uw gegevens zo snel mogelijk naar de gekozen consultant. Ze komen niet in de SAP Expert Base te staan. Wilt u uw aanvraag wel inschrijven? Vul dan het formulier {a("nieuwe-vraag", "nieuwe vraag")} in.',
           f'We forward your details to the consultant as soon as possible. They will not appear in the SAP Expert Base. Would you like your request to be listed? Fill in the {a("nieuwe-vraag", "new request")} form.')) + formulier(
-        t('Interesse in aanbod {id}', 'Interested in consultant {id}'), deel(t('De consultant', 'The consultant'), v_id(t('Aanbod-ID', 'Consultant ID'), t('Aanbod-ID van de gevonden consultant', 'ID of the consultant you found'), t('Vul het ID van de consultant in.', 'Enter the ID of the consultant.')),),
+        'interesse', t('Interesse in aanbod {id}', 'Interested in consultant {id}'), deel(t('De consultant', 'The consultant'), v_id(t('Aanbod-ID', 'Consultant ID'), t('Aanbod-ID van de gevonden consultant', 'ID of the consultant you found'), t('Vul het ID van de consultant in.', 'Enter the ID of the consultant.')),),
         bedrijfsgegevens())
 
 
@@ -754,14 +800,23 @@ def pagina(sleutel):
 '''
 
 
+def alle_paginas(vraag=VRAAG, aanbod=AANBOD, bedrijven=BEDRIJVEN):
+    """Alle pagina's als {pad: html}. Het beheer geeft hier de lijsten uit de database mee."""
+    global TAAL, VRAAG, AANBOD, BEDRIJVEN
+    VRAAG, AANBOD, BEDRIJVEN = vraag, aanbod, bedrijven
+    uit = {}
+    for TAAL in ('nl', 'en'):
+        for sleutel, namen in PAGINAS.items():
+            naam = namen[TAAL == 'en']
+            if naam:
+                uit[f'en/{naam}' if TAAL == 'en' else naam] = pagina(sleutel)
+    return uit
+
+
 if __name__ == '__main__':
     (SITE / 'en').mkdir(exist_ok=True)
     (SITE / 'img/golf.svg').write_text(golf(), 'utf-8')
-    aantal = 0
-    for TAAL in ('nl', 'en'):
-        for s, namen in PAGINAS.items():
-            naam = namen[TAAL == 'en']
-            if naam:
-                ((SITE / 'en' if TAAL == 'en' else SITE) / naam).write_text(pagina(s), 'utf-8')
-                aantal += 1
-    print(aantal, 'pagina’s gemaakt')
+    paginas = alle_paginas()
+    for pad, html in paginas.items():
+        (SITE / pad).write_text(html, 'utf-8')
+    print(len(paginas), 'pagina’s gemaakt')

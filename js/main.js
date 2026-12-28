@@ -6,6 +6,12 @@ const adres = {
   zet(q) { history.replaceState(null, '', location.pathname + q); },
   anders(a, q) { a.search = q; return a.pathname; },
   mail(link) { location.href = link; },
+  /* Stuurt een formulier naar het beheer en geeft het nummer terug. Zonder server achter de site mislukt dit, en dan volgt de e-mail. */
+  async dien(gegevens) {
+    const antwoord = await fetch('/api/inzending', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gegevens) });
+    if (!antwoord.ok) throw new Error(antwoord.status);
+    return (await antwoord.json()).nummer;
+  },
 };
 /* EINDE ADRES */
 
@@ -15,6 +21,7 @@ const TEKSTEN = {
     onbekend: id => (id ? `ID ${id} staat niet in de lijst.` : 'Vul een ID in uit de lijst hierboven.'),
     niets: q => `Niets gevonden voor “${q}”. Probeer een ander woord, of combineer met OR.`,
     treffers: (n, q) => `${n} ${n === 1 ? 'resultaat' : 'resultaten'} voor “${q}”`,
+    ontvangen: n => `Bedankt, uw gegevens zijn ontvangen. Uw nummer is ${n}.`,
     groet: ['Goedendag,', 'Met vriendelijke groet,'], gekopieerd: 'Gekopieerd', kopieerfout: 'Kopiëren lukt niet in deze browser',
   },
   en: {
@@ -22,6 +29,7 @@ const TEKSTEN = {
     onbekend: id => (id ? `ID ${id} is not in the list.` : 'Enter an ID from the list above.'),
     niets: q => `Nothing found for “${q}”. Try another word, or combine words with OR.`,
     treffers: (n, q) => `${n} ${n === 1 ? 'result' : 'results'} for “${q}”`,
+    ontvangen: n => `Thank you, we have received your details. Your number is ${n}.`,
     groet: ['Hello,', 'Kind regards,'], gekopieerd: 'Copied', kopieerfout: 'Copying does not work in this browser',
   },
 };
@@ -210,7 +218,7 @@ if (zoeker) {
   setTimeout(vind);
 }
 
-/* ---------- Formulieren: de ingevulde velden worden een e-mail ---------- */
+/* ---------- Formulieren: de ingevulde velden gaan naar het beheer, of anders in een e-mail ---------- */
 const form = $('#formulier');
 if (form) {
   if (form.elements.id && vraag.has('id')) form.elements.id.value = vraag.get('id');
@@ -228,23 +236,38 @@ if (form) {
   const onderwerp = () => form.dataset.onderwerp.replace(/\{(\w+)\}/, (_, n) => form.elements[n].value.trim());
   const mailLink = () => `${$('[data-mail]', form).href}?subject=${encodeURIComponent(onderwerp())}&body=${encodeURIComponent(tekst().replace(/\n/g, '\r\n'))}`;
 
+  const klaar = $('#klaar'), knop = $('[type=submit]', form), kopieer = $('#kopieer');
+  const bericht = $('p', klaar), mailbericht = [...bericht.childNodes];
+  const keuze = r => $$('input:checked', r).map(i => i.value);
+  const gegevens = () => ({
+    soort: form.dataset.soort, taal: document.documentElement.lang, leeglaten: form.elements.leeglaten.value,
+    waarden: Object.fromEntries(regels.map(r => [invoer(r).name, { checkbox: keuze(r), radio: keuze(r)[0] || '' }[invoer(r).type] ?? waarde(r)])),
+    regels: regels.map(r => [naamvan(r), waarde(r)]).filter(([, w]) => w),
+  });
+  const zetKlaar = nummer => {
+    if (nummer === undefined) bericht.replaceChildren(...mailbericht); else bericht.textContent = T.ontvangen(nummer);
+    kopieer.hidden = nummer !== undefined;
+    klaar.hidden = false;
+    klaar.focus();
+  };
+
   const verplicht = regels.filter(r => r.matches('.moet'));
   const zetFout = (r, fout) => {
     $('.fout', r).hidden = !fout;
     if (fout) invoer(r).setAttribute('aria-invalid', 'true'); else invoer(r).removeAttribute('aria-invalid');
   };
   verplicht.forEach(r => r.addEventListener('input', () => zetFout(r, false)));
-  form.addEventListener('submit', e => {
+  form.addEventListener('submit', async e => {
     e.preventDefault();
     const mis = verplicht.filter(r => !waarde(r) || invoer(r).validity.typeMismatch);
     verplicht.forEach(r => zetFout(r, mis.includes(r)));
     if (mis.length) { invoer(mis[0]).focus(); mis[0].scrollIntoView({ block: 'center' }); return; }
-    $('#klaar').hidden = false;
-    $('#klaar').focus();
-    adres.mail(mailLink(), tekst());
+    knop.disabled = true;
+    try { zetKlaar(await adres.dien(gegevens())); }
+    catch { knop.disabled = false; zetKlaar(); adres.mail(mailLink(), tekst()); }
   });
-  form.addEventListener('reset', () => { verplicht.forEach(r => zetFout(r, false)); $('#klaar').hidden = true; });
-  $('#kopieer').addEventListener('click', async e => {
+  form.addEventListener('reset', () => { verplicht.forEach(r => zetFout(r, false)); klaar.hidden = true; knop.disabled = false; });
+  kopieer.addEventListener('click', async e => {
     const knop = e.currentTarget;
     knop.dataset.tekst ??= knop.textContent;
     try { await navigator.clipboard.writeText(tekst()); knop.textContent = T.gekopieerd; }
@@ -254,7 +277,7 @@ if (form) {
 }
 
 /* ---------- Taalwissel: filters en ingevulde velden gaan één keer mee naar dezelfde pagina in de andere taal ---------- */
-const velden = $$('main form :is(input, textarea)');
+const velden = $$('main form :is(input, textarea):not([name=leeglaten])');
 $$('.taal').forEach(a => a.addEventListener('click', () => {
   const zoek = zoeker && $('#zoek').value.trim() ? [['zoek', $('#zoek').value.trim()]] : [];
   const q = new URLSearchParams([...gekozenFilters(), ...zoek]);
