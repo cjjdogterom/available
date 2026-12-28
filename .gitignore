@@ -1,0 +1,20 @@
+# Deze repo is openbaar. Daarom gaat er alleen in wat hieronder met naam genoemd staat.
+# De oude databases, inzendingen en schermafdrukken bevatten gegevens van mensen en blijven op de eigen computer.
+/*
+!/.gitignore
+!/README.md
+!/*.html
+!/css/
+!/js/
+!/img/
+!/en/
+!/bouw/
+/bouw/*
+!/bouw/*.py
+!/bouw/voorwaarden.txt
+
+*.mdb
+*.sqlite*
+*.csv
+.DS_Store
+__pycache__/

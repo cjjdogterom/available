@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nieuw bedrijf | The SAP Expert Base</title>
+<meta name="description" content="Schrijf uw bedrijf in bij de SAP Expert Base.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="alternate" hreflang="en" href="en/new-company.html">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..800&amp;family=Funnel+Sans:wght@400..700&amp;display=swap">
+<link rel="stylesheet" href="css/style.css?v=34a6fc4b">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<a class="skip" href="#inhoud">Naar de inhoud</a>
+<header class="balk">
+  <a class="merk" href="index.html"><svg class="ketting" viewBox="0 0 76 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M2 5h5a7 7 0 0 1 0 14H2M74 5h-5a7 7 0 0 0 0 14h5M10 12h21M45 12h21"/><rect x="27" y="5" width="22" height="14" rx="7"/></svg><span>SAP Expert Base</span></a>
+  <button class="menuknop" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+  <div class="menu" id="menu">
+    <nav aria-label="Hoofdmenu"><ul><li><a href="index.html">Home</a></li><li><a href="vraag.html">Vraag</a></li><li><a href="aanbod.html">Aanbod</a></li><li><a href="bedrijven.html">Bedrijven</a></li><li><a href="zoeken.html">Zoeken</a></li><li><a href="links.html">Links</a></li><li><a href="diensten.html">Diensten</a></li></ul></nav>
+    <a class="taal" href="en/new-company.html" lang="en" hreflang="en">English</a>
+    <details class="plaats"><summary>Gratis plaatsen</summary><ul><li><a href="nieuwe-vraag.html">Nieuwe vraag</a></li><li><a href="nieuw-aanbod.html">Nieuw aanbod</a></li><li><a href="nieuw-bedrijf.html" aria-current="page">Nieuw bedrijf</a></li></ul></details>
+  </div>
+</header>
+<main id="inhoud" class="p-nieuw-bedrijf">
+<section class="opening"><h1>Nieuw bedrijf</h1><div><p class=lead>Met dit formulier schrijft u uw bedrijf in bij de bedrijvendatabase van de SAP Expert Base.</p></div></section>
+<form id="formulier" data-onderwerp="Nieuw bedrijf: {bedrijf}" novalidate>
+<p class="uitleg">Velden met een sterretje zijn verplicht.</p>
+<section class="deel"><div><h2>Bedrijfsgegevens</h2></div><div class="velden">
+<div class="veld moet" data-regel><label for="bedrijf">Bedrijf</label><input id="bedrijf" name="bedrijf" type="text" autocomplete="organization" aria-describedby="fout-bedrijf" required><p class="fout" id="fout-bedrijf" hidden>Vul de naam van het bedrijf in.</p></div>
+<div class="veld moet" data-regel><label for="contactpersoon">Contactpersoon</label><input id="contactpersoon" name="contactpersoon" type="text" autocomplete="name" aria-describedby="fout-contactpersoon" required><p class="fout" id="fout-contactpersoon" hidden>Vul uw naam in.</p></div>
+<div class="veld" data-regel><label for="adres">Adres</label><input id="adres" name="adres" type="text" autocomplete="street-address"></div>
+<div class="veld" data-regel><label for="postcode">Postcode</label><input id="postcode" name="postcode" type="text" autocomplete="postal-code"></div>
+<div class="veld" data-regel><label for="plaats">Plaats</label><input id="plaats" name="plaats" type="text" autocomplete="address-level2"></div>
+<div class="veld" data-regel><label for="telefoon">Telefoon</label><input id="telefoon" name="telefoon" type="tel" autocomplete="tel"></div>
+<div class="veld" data-regel><label for="homepage">Homepage</label><input id="homepage" name="homepage" type="text" autocomplete="url"></div>
+<div class="veld moet" data-regel><label for="email">E-mail</label><input id="email" name="email" type="email" autocomplete="email" aria-describedby="fout-email" required><p class="fout" id="fout-email" hidden>Vul een geldig e-mailadres in.</p></div>
+</div></section>
+<section class="deel"><div><h2>Ervaring</h2></div><div class="velden">
+<fieldset class="veld breed" data-regel data-kop="Branches"><legend>In welke branches (Industry Solutions) heeft u ervaring?</legend><div class="vakjes raster"><label><input type="checkbox" name="branches" value="aerospace"><span>Aerospace &amp; Defense</span></label><label><input type="checkbox" name="branches" value="automotive"><span>Automotive</span></label><label><input type="checkbox" name="branches" value="banking"><span>Banking</span></label><label><input type="checkbox" name="branches" value="chemicals"><span>Chemicals</span></label><label><input type="checkbox" name="branches" value="consumer"><span>Consumer Products</span></label><label><input type="checkbox" name="branches" value="engineering"><span>Engineering &amp; Construction</span></label><label><input type="checkbox" name="branches" value="healthcare"><span>Healthcare</span></label><label><input type="checkbox" name="branches" value="education"><span>Higher Education &amp; Research</span></label><label><input type="checkbox" name="branches" value="hightech"><span>High Tech</span></label><label><input type="checkbox" name="branches" value="insurance"><span>Insurance</span></label><label><input type="checkbox" name="branches" value="media"><span>Media</span></label><label><input type="checkbox" name="branches" value="mill"><span>Mill Products</span></label><label><input type="checkbox" name="branches" value="oilgas"><span>Oil &amp; Gas</span></label><label><input type="checkbox" name="branches" value="pharma"><span>Pharmaceuticals</span></label><label><input type="checkbox" name="branches" value="public"><span>Public Sector</span></label><label><input type="checkbox" name="branches" value="retail"><span>Retail</span></label><label><input type="checkbox" name="branches" value="service"><span>Service Provider</span></label><label><input type="checkbox" name="branches" value="telecom"><span>Telecommunications</span></label><label><input type="checkbox" name="branches" value="transport"><span>Transportation</span></label><label><input type="checkbox" name="branches" value="utilities"><span>Utilities</span></label></div></fieldset>
+<fieldset class="veld breed" data-regel data-kop="Aantal SAP-consultants"><legend>Hoeveel <span class="heel">SAP-consultants</span> heeft u?</legend><div class="vakjes"><label><input type="radio" name="aantal" value="25"><span>Tot 25</span></label><label><input type="radio" name="aantal" value="50"><span>25 tot 50</span></label><label><input type="radio" name="aantal" value="100"><span>50 tot 100</span></label><label><input type="radio" name="aantal" value="200"><span>100 tot 200</span></label><label><input type="radio" name="aantal" value="200+"><span>Meer dan 200</span></label></div></fieldset>
+<fieldset class="veld breed" data-regel data-kop="Partner"><legend>Bent u partner van SAP?</legend><div class="vakjes"><label><input type="radio" name="partner" value="global"><span>Global Partner</span></label><label><input type="radio" name="partner" value="implementatie"><span>Implementatiepartner</span></label><label><input type="radio" name="partner" value="reseller"><span>System Reseller</span></label><label><input type="radio" name="partner" value="technology"><span>Technology Partner</span></label><label><input type="radio" name="partner" value="onafhankelijk"><span>Onafhankelijk</span></label></div></fieldset>
+<div class="veld" data-regel><label for="percentage">Percentage gecertificeerde consultants</label><input id="percentage" name="percentage" type="text" autocomplete="off"></div>
+<div class="veld breed" data-regel><label for="referenties">Projectreferenties</label><textarea id="referenties" name="referenties" rows="4"></textarea></div>
+</div></section>
+<section class="deel"><div><h2>Opties</h2></div><div class="velden">
+<fieldset class="veld breed" data-regel data-kop="Vermelding"><legend>Hoe wilt u in de database staan?</legend><div class="vakjes"><label><input type="radio" name="optie" value="logo"><span>Met link, e-mailadres en logo op de bedrijvenpagina</span></label><label><input type="radio" name="optie" value="link"><span>Met link en e-mailadres</span></label><label><input type="radio" name="optie" value="gratis"><span>Gratis, zonder link en e-mailadres</span></label></div></fieldset>
+</div></section>
+<div class="verstuur"><button class="knop" type="submit">Verstuur</button><button class="tekstknop" type="reset">Opnieuw</button></div>
+<div class="klaar" id="klaar" tabindex="-1" hidden><p data-klaar>Uw e-mailprogramma opent met de ingevulde gegevens. Gebeurt er niets? Kopieer dan de tekst en mail die naar <a data-mail href="mailto:info@sap-expertbase.nl">info@sap-expertbase.nl</a>.</p><button type="button" class="knop licht" id="kopieer">Kopieer de tekst</button></div>
+</form>
+</main>
+<footer>
+  <nav aria-label="Alle pagina’s">
+    <ul><li><a href="index.html">Home</a></li><li><a href="vraag.html">Vraag</a></li><li><a href="aanbod.html">Aanbod</a></li><li><a href="bedrijven.html">Bedrijven</a></li><li><a href="zoeken.html">Zoeken</a></li><li><a href="links.html">Links</a></li><li><a href="diensten.html">Diensten</a></li></ul>
+    <ul><li><a href="zoeken-module.html">Consultants zoeken per module</a></li><li><a href="zoeken-branche.html">Consultants zoeken per Industry Solution of branche</a></li><li><a href="zoeken-opdracht.html">Nieuwe baan of nieuwe opdracht zoeken</a></li><li><a href="zoeken-bedrijf.html">Bedrijven zoeken per Industry Solution of branche</a></li><li><a href="zoeken-tekst.html">Zoeken op tekst</a></li></ul>
+    <ul><li><a href="nieuwe-vraag.html">Nieuwe vraag</a></li><li><a href="nieuw-aanbod.html">Nieuw aanbod</a></li><li><a href="nieuw-bedrijf.html" aria-current="page">Nieuw bedrijf</a></li><li><a href="voorwaarden.html">Algemene voorwaarden</a></li></ul>
+    <ul><li><a data-mail href="mailto:info@sap-expertbase.nl">info@sap-expertbase.nl</a></li><li><a href="tel:+31208745701">020 874 57 01</a></li><li>KvK-nummer volgt</li></ul>
+  </nav>
+  <p class="merk" aria-hidden="true"><svg class="ketting" viewBox="0 0 76 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" aria-hidden="true"><path d="M2 5h5a7 7 0 0 1 0 14H2M74 5h-5a7 7 0 0 0 0 14h5M10 12h21M45 12h21"/><rect x="27" y="5" width="22" height="14" rx="7"/></svg><span>SAP Expert Base</span></p>
+  <p>© 2000–2026 The SAP Expert Base, een product van Available Consultancy</p>
+</footer>
+<script src="js/main.js?v=7a47fdc8"></script>
+</body>
+</html>
