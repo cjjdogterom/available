@@ -33,6 +33,7 @@ Dubbelklik op `Start site en beheer.command`. De site staat dan op http://127.0.
 | Vaste teksten | `kern/paginas.php` |
 | Links, keuzelijsten, en de voorbeelden waarmee een nieuwe database begint | `kern/gegevens.php` |
 | Algemene voorwaarden | `kern/voorwaarden.txt` |
+| Welke vinkjes onder welk formulier staan | `AKKOORD` in `kern/gegevens.php` |
 | Kleuren en vormen | `css/style.css` |
 | Zoeken, filteren en formulieren in de browser | `js/main.js` |
 | Het scherm van het beheer | `beheer/beheer.js`, `beheer/beheer.css` |

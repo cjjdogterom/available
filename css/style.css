@@ -441,6 +441,9 @@ input:not([type=checkbox], [type=radio]):focus-visible, textarea:focus-visible, 
 .vakjes input[type=radio]:checked { background: var(--blauw); box-shadow: inset 0 0 0 4px var(--wit); }
 .vakjes input:focus-visible { outline: 0; }
 .vakjes input:focus-visible + span { outline: 3px solid var(--blauw); outline-offset: 3px; }
+/* De vinkjes onderaan: onder elkaar, met links in de tekst. */
+.akkoord .vakjes { display: grid; }
+.akkoord .vakjes span { display: block; padding-block: 13px; }
 .meer summary { cursor: pointer; color: var(--blauw); font-weight: 600; padding: 8px 0; }
 .meer .velden { padding-top: 16px; }
 .verstuur { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-top: 18px; }

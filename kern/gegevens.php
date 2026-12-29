@@ -41,6 +41,15 @@ const VORMEN = [
     'tijdelijk' => ['Tijdelijk dienstverband', 'Fixed-term employment'],
 ];
 
+/* Waar iemand mee akkoord gaat, per soort formulier. Alle vinkjes zijn verplicht; de teksten staan in paginas.php bij akkoord(). */
+const AKKOORD = [
+    'vraag' => ['privacy', 'voorwaarden'],
+    'aanbod' => ['privacy', 'voorwaarden', 'delen'],
+    'bedrijf' => ['privacy', 'voorwaarden'],
+    'reactie' => ['privacy', 'voorwaarden', 'delen'],
+    'interesse' => ['privacy', 'voorwaarden'],
+];
+
 const ERVARING = [
     '0-2' => ['Tot 2 jaar', 'Up to 2 years'],
     '2-5' => ['2 tot 5 jaar', '2 to 5 years'],

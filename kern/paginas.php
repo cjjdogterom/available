@@ -482,6 +482,23 @@ HTML;
                 $this->veld('cursussen', $this->t('Gevolgde SAP-cursussen', 'SAP courses taken'), rijen: 3) . $this->veld('opleiding', $this->t('Gevolgde opleiding', 'Education'), rijen: 3));
     }
 
+    /** De vinkjes onder elk formulier. De links openen in een nieuw tabblad, zodat het ingevulde formulier blijft staan. */
+    private function akkoord(string $soort): string
+    {
+        $a = fn(string $sleutel, string $tekst) => "<a href=\"{$this->naar($sleutel)}\" target=\"_blank\">$tekst</a>";
+        $teksten = [
+            'privacy' => $this->t("de {$a('privacy', 'privacyverklaring')}", "the {$a('privacy', 'privacy statement')}"),
+            'voorwaarden' => $this->t("de {$a('voorwaarden', 'algemene voorwaarden')}", "the {$a('voorwaarden', 'terms and conditions')} (in Dutch)"),
+            'delen' => $soort === 'reactie'
+                ? $this->t('het delen van mijn persoonlijke gegevens met de opdrachtgever', 'sharing my personal details with the client')
+                : $this->t('het delen van mijn persoonlijke gegevens met eventuele geïnteresseerde bedrijven', 'sharing my personal details with companies that may be interested'),
+        ];
+        $vakjes = elk(AKKOORD[$soort], fn($w) => "<label><input type=\"checkbox\" name=\"akkoord\" value=\"$w\" required><span>$teksten[$w]</span></label>");
+        return $this->deel($this->t('Akkoord', 'Agreement'), '<fieldset class="veld breed moet akkoord" data-regel data-kop="' . $this->t('Akkoord met', 'Agreed to') . '" aria-describedby="fout-akkoord"><legend>'
+            . $this->t('Door het versturen van dit formulier ga ik akkoord met:', 'By sending this form I agree to:') . "</legend><div class=\"vakjes\">$vakjes</div><p class=\"fout\" id=\"fout-akkoord\" hidden>"
+            . $this->t('Zet alle vinkjes om het formulier te versturen.', 'Tick every box to send the form.') . "</p></fieldset>\n");
+    }
+
     private function formulier(string $soort, string $onderwerp, string $delen): string
     {
         $klaar = $this->t('Uw e-mailprogramma opent met de ingevulde gegevens. Gebeurt er niets? Kopieer dan de tekst en mail die naar',
@@ -489,8 +506,7 @@ HTML;
         return <<<HTML
 <form id="formulier" data-soort="$soort" data-onderwerp="$onderwerp" novalidate>
 <p class="uitleg">{$this->t('Velden met een sterretje zijn verplicht.', 'Fields with an asterisk are required.')}</p>
-$delen<p class="uitleg">{$this->t("Hoe wij met uw gegevens omgaan, leest u in de {$this->a('privacy', 'privacyverklaring')}.", "Read how we handle your details in the {$this->a('privacy', 'privacy statement')}.")}</p>
-<div class="verstuur"><button class="knop" type="submit">{$this->t('Verstuur', 'Send')}</button><button class="tekstknop" type="reset">{$this->t('Opnieuw', 'Clear')}</button></div>
+$delen{$this->akkoord($soort)}<div class="verstuur"><button class="knop" type="submit">{$this->t('Verstuur', 'Send')}</button><button class="tekstknop" type="reset">{$this->t('Opnieuw', 'Clear')}</button></div>
 <div class="klaar" id="klaar" tabindex="-1" hidden><p data-klaar>$klaar {$this->mail()}.</p><button type="button" class="knop licht" id="kopieer">{$this->t('Kopieer de tekst', 'Copy the text')}</button></div>
 <div hidden><label>{$this->t('Dit veld leeg laten', 'Leave this field empty')}<input name="leeglaten" tabindex="-1" autocomplete="off"></label></div>
 </form>
@@ -839,7 +855,7 @@ HTML;
             }
         }
         return $this->opening('Algemene voorwaarden', ['Available Consultancy, arbeidsbemiddeling van automatiseringspersoneel'])
-            . "<div class=\"voorwaarden\"><nav aria-label=\"Artikelen\"><ol>$toc</ol></nav><div>$tekst</section>\n</div></div>\n";
+            . "<div class=\"voorwaarden\"><nav aria-label=\"Artikelen\"><ol>$toc</ol></nav><div>$tekst</section>\n<p class=\"uitleg\">Versie van 29 december 2026.</p></div></div>\n";
     }
 
     // ---------- Pagina's met een formulier ----------
@@ -862,10 +878,12 @@ HTML;
             ) . '<p>' . $this->t('Een reactie op een vraag of op een consultant komt niet op de site.', 'A response to a request or to a consultant does not appear on the site.') . '</p>'],
             'waarom' => [$this->t('Waarom mogen wij dat?', 'Why we are allowed to do this'), $li(
                 $this->t('Om te doen wat u met het formulier vraagt: u inschrijven, uw vraag plaatsen of u met iemand in contact brengen.', 'To do what you ask for with the form: register you, post your request or put you in touch with someone.'),
+                $this->t('Omdat u er toestemming voor geeft, bij het delen van uw gegevens als consultant met bedrijven. Die toestemming kunt u altijd weer intrekken. Een mail is genoeg.', 'Because you give your consent, for sharing your details as a consultant with companies. You can withdraw that consent at any time. An email is enough.'),
                 $this->t('Omdat wij er een gerechtvaardigd belang bij hebben, bij gegevens van contactpersonen van bedrijven en bij het tegengaan van misbruik.', 'Because we have a legitimate interest, for the details of contact persons at companies and for preventing misuse.'),
                 $this->t('Omdat de wet het vraagt, bij onze administratie.', 'Because the law requires it, for our accounts.'),
             ) . '<p>' . $this->t('Mensen beoordelen uw gegevens. Er worden geen beslissingen automatisch genomen.', 'People assess your details. No decisions are made automatically.') . '</p>'],
             'delen' => [$this->t('Met wie delen wij gegevens?', 'Who we share details with'), $li(
+                $this->t('Schrijft u zich in als consultant, dan delen wij uw gegevens met bedrijven die interesse in u hebben.', 'If you register as a consultant, we share your details with companies that are interested in you.'),
                 $this->t('Reageert u op een vraag of op een consultant, dan sturen wij uw gegevens naar die opdrachtgever of consultant.', 'If you respond to a request or to a consultant, we send your details to that client or consultant.'),
                 $this->t("Bedrijven die onze {$this->a('diensten', 'dienst')} voor nieuwe aanmeldingen afnemen, krijgen een mail over nieuwe consultants.", "Companies that use our {$this->a('diensten', 'service')} for new registrations receive an email about new consultants."),
                 $this->t('Vier bedrijven verzorgen de techniek: Vercel (de website; daarbij ziet Vercel het IP-adres van bezoekers), Neon (de database, in Frankfurt), ImprovMX (het doorsturen van e-mail) en Google (de lettertypes; uw browser haalt die daar op, waarbij Google uw IP-adres ziet).', 'Four companies provide the technology: Vercel (the website, which shows Vercel the IP address of visitors), Neon (the database, in Frankfurt), ImprovMX (email forwarding) and Google (the fonts; your browser downloads them there, which shows Google your IP address).'),
@@ -901,7 +919,7 @@ HTML;
         return $this->opening($this->t('Nieuw aanbod', 'New profile'), [$this->t('Met dit formulier schrijft u zich gratis in bij de SAP Expert Base.', 'Use this form to register with the SAP Expert Base, free of charge.')])
             . $this->formulier('aanbod', $this->t('Nieuw aanbod: {oneliner}', 'New profile: {oneliner}'),
                 $this->profielvelden($this->t('Hiermee staat u in de lijst van de SAP Expert Base.', 'This is how you appear in the SAP Expert Base list.'))
-                . $this->persoonlijk($this->t('Deze gegevens behandelen wij vertrouwelijk. Ze komen niet in de SAP Expert Base te staan.', 'We treat these details as confidential. They will not appear in the SAP Expert Base.')));
+                . $this->persoonlijk($this->t('Deze gegevens behandelen wij vertrouwelijk. Ze komen niet in de SAP Expert Base te staan. Wij delen ze alleen met geïnteresseerde bedrijven.', 'We treat these details as confidential. They will not appear in the SAP Expert Base. We only share them with interested companies.')));
     }
 
     private function p_nieuw_bedrijf(): string

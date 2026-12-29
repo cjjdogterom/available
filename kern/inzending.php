@@ -19,6 +19,9 @@ antwoord(function (): array {
     if ($contact['naam'] === '' || !str_contains($contact['email'], '@')) {
         throw new Fout(400, 'Vul uw naam en e-mailadres in.');
     }
+    if (!is_array($waarden['akkoord'] ?? null) || array_diff(AKKOORD[$soort], array_filter($waarden['akkoord'], 'is_string'))) {
+        throw new Fout(400, 'Zet alle vinkjes om het formulier te versturen.');
+    }
     if (!opslag()->mag('formulier', bezoeker(), 20, 3600)) {
         throw new Fout(429, 'Er zijn net al veel formulieren verstuurd.');
     }

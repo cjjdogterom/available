@@ -260,9 +260,10 @@ if (form) {
   verplicht.forEach(r => r.addEventListener('input', () => zetFout(r, false)));
   form.addEventListener('submit', async e => {
     e.preventDefault();
-    const mis = verplicht.filter(r => !waarde(r) || invoer(r).validity.typeMismatch);
+    const open = r => r.matches('.akkoord') && $('input:not(:checked)', r);  // hier moeten alle vinkjes aan
+    const mis = verplicht.filter(r => !waarde(r) || open(r) || invoer(r).validity.typeMismatch);
     verplicht.forEach(r => zetFout(r, mis.includes(r)));
-    if (mis.length) { invoer(mis[0]).focus(); mis[0].scrollIntoView({ block: 'center' }); return; }
+    if (mis.length) { (open(mis[0]) || invoer(mis[0])).focus(); mis[0].scrollIntoView({ block: 'center' }); return; }
     knop.disabled = true;
     try { zetKlaar(await adres.dien(gegevens())); }
     catch { knop.disabled = false; zetKlaar(); adres.mail(mailLink(), tekst()); }
