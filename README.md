@@ -1,39 +1,34 @@
 # The SAP Expert Base
 
-Website van The SAP Expert Base, een product van Available Consultancy: vraag en aanbod van SAP-consultants, in het Nederlands en het Engels.
+Website van The SAP Expert Base, een product van Available Consultancy: vraag en aanbod van SAP-consultants, in het Nederlands en het Engels, met een beheer voor de inzendingen.
 
-## Starten
-
-Dubbelklik op `Start site en beheer.command`, of:
-
-```bash
-python3 beheer/server.py
-```
-
-De site staat dan op http://127.0.0.1:4173 en het beheer op http://127.0.0.1:4173/beheer/. De eerste keer kiest u daar een wachtwoord. Er is alleen Python 3.12 of nieuwer nodig, verder niets.
+De site bestaat uit gewone HTML-pagina's. Alleen de formulieren en het beheer gebruiken PHP (8.1 of nieuwer, met SQLite en mbstring). Er is geen MySQL-database nodig.
 
 ## Beheer
 
+- Het beheer heeft een geheime link, `beheer/?` met daarachter een lange code. Die link staat nergens op de site. Zonder de juiste code bestaat de pagina niet, en daarna is ook een wachtwoord nodig.
+- De link staat in `prive/geheime-link.txt`. In het beheer kunt u hem onder Geheime link kopiëren of vervangen.
 - Wie een formulier op de site invult, krijgt een nummer. De inzending staat meteen in het beheer onder Nieuw, en nog niet op de site.
 - In het beheer kunt u een inzending aanpassen, op de site zetten of eraf halen, doormailen, afhandelen, archiveren en verwijderen. Contactgegevens komen nooit op de site.
 - Zodra er iets echts in een lijst staat, laat de site de voorbeelden uit die lijst weg.
+- Wachtwoord vergeten: zet in de map `prive` een leeg bestand met de naam `wachtwoord-vergeten` en open de geheime link. U kiest dan een nieuw wachtwoord.
 - Alles staat in `prive/expertbase.sqlite`. Maak daar af en toe een kopie van.
-- Wachtwoord vergeten: `python3 beheer/server.py wachtwoord`.
-- Een oude Access-database overnemen in het archief: `python3 beheer/inlezen.py seb.mdb`.
 
-| Bestand in `beheer/` | Wat het doet |
-| --- | --- |
-| `server.py` | Site, formulieren, inloggen en beheer |
-| `opslag.py` | De database |
-| `omzetten.py` | Van formulier naar velden, en de controle voordat iets op de site mag |
-| `access.py`, `inlezen.py` | De oude Access-database lezen en overnemen |
-| `pagina/` | Het scherm van het beheer |
+## Op de hosting zetten (Yourhosting, Plesk)
 
-Zonder deze server, dus als gewone losse pagina's, werkt de site ook. De formulieren maken dan een e-mail.
+1. Dubbelklik op `Maak pakket voor de hosting.command`. In de map `uploaden` staan daarna twee zipbestanden. Upload nooit de hele projectmap: daar staan ook de oude databases in.
+2. Kies in Plesk bij de PHP-instellingen van het domein versie 8.1 of nieuwer, en zet SSL aan.
+3. Open Bestandsbeheer. Bewaar eerst een kopie van de oude site en maak `httpdocs` dan leeg.
+4. Zet `1 site.zip` in `httpdocs` en pak hem daar uit.
+5. Ga één map omhoog, naast `httpdocs`. Zet daar `2 gegevens, alleen de eerste keer.zip` neer en pak hem uit. Er staat nu een map `prive` naast `httpdocs`.
+6. Verwijder beide zipbestanden van de hosting.
+7. Open de geheime link op het eigen domein: het adres van de site, met daarachter de regel uit `prive/geheime-link.txt`. Kies een wachtwoord.
 
-### Online zetten
+Bij een nieuwe versie van de site uploadt u alleen `1 site.zip`, en opent u daarna het beheer één keer. De lijsten staan dan weer goed. Het bestand met gegevens uploadt u niet opnieuw, want dat overschrijft de inzendingen die intussen zijn binnengekomen.
 
-Nodig is een server waarop Python draait, met daarvoor een webserver die https regelt. Zet `ACHTER_PROXY=1` en laat die webserver `X-Forwarded-For` en `X-Forwarded-Proto` zelf invullen. De server toont dan bij het starten een code waarmee u het eerste wachtwoord instelt.
+## Op de eigen computer
+
+Dubbelklik op `Start site en beheer.command`. De site staat dan op http://127.0.0.1:4173 en het beheer opent vanzelf. Het bestand gebruikt PHP uit `gereedschap/php`, of anders de PHP die op de computer staat.
 
 ## Aanpassen
 
@@ -41,21 +36,18 @@ De pagina's worden gemaakt door een script. Wijzig de HTML-bestanden dus niet me
 
 | Wat | Waar |
 | --- | --- |
-| Links, en de voorbeelden waarmee een nieuwe database begint | `bouw/gegevens.py` |
-| Vaste teksten | `bouw/maak_site.py` |
-| Algemene voorwaarden | `bouw/voorwaarden.txt` |
+| Vaste teksten | `kern/paginas.php` |
+| Links, keuzelijsten, en de voorbeelden waarmee een nieuwe database begint | `kern/gegevens.php` |
+| Algemene voorwaarden | `kern/voorwaarden.txt` |
 | Kleuren en vormen | `css/style.css` |
-| Zoeken, filteren en formulieren | `js/main.js` |
+| Zoeken, filteren en formulieren in de browser | `js/main.js` |
+| Het scherm van het beheer | `beheer/beheer.js`, `beheer/beheer.css` |
+| Inloggen en bewaren | `kern/beheer.php`, `kern/opslag.php` |
+| Van formulier naar velden, en de controle voordat iets op de site mag | `inzending.php`, `kern/omzetten.php` |
 
-Daarna de pagina's opnieuw maken:
-
-```bash
-python3 -B bouw/maak_site.py
-```
-
-Start daarna de server opnieuw.
+Daarna de pagina's opnieuw maken met `php bouw/maak_site.php`. Eén bestand om de site te laten zien maakt u met `php bouw/maak_testversie.php`.
 
 ## Goed om te weten
 
 - De aanvragen, consultants en bedrijven op de site zijn voorbeelden en staan ook zo vermeld.
-- De databases (`prive/` en `*.mdb`) horen niet in deze repo: ze bevatten persoonsgegevens en de repo is openbaar. `.gitignore` laat daarom alleen de bestanden van de site door.
+- De mappen `prive` en `uploaden` en de oude databases (`*.mdb`) horen niet in deze repo: ze bevatten persoonsgegevens en de repo is openbaar. `.gitignore` laat daarom alleen de bestanden van de site door.

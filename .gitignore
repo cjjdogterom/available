@@ -9,11 +9,12 @@
 !/img/
 !/en/
 !/beheer/
-!/Start site en beheer.command
+!/kern/
+!/inzending.php
+!/*.command
 !/bouw/
 /bouw/*
-!/bouw/*.py
-!/bouw/voorwaarden.txt
+!/bouw/*.php
 
 *.mdb
 *.sqlite*

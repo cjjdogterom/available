@@ -1,14 +1,15 @@
 /* Gedrag voor alle pagina's, Nederlands en Engels. De meeste teksten staan in de pagina's zelf. */
 /* ADRES: de testversie vervangt dit blok door haar eigen navigatie. */
+const ONTVANGER = new URL('../inzending.php', document.currentScript.src);
 const adres = {
   zoek: location.search,
   hier: location.pathname,
   zet(q) { history.replaceState(null, '', location.pathname + q); },
   anders(a, q) { a.search = q; return a.pathname; },
   mail(link) { location.href = link; },
-  /* Stuurt een formulier naar het beheer en geeft het nummer terug. Zonder server achter de site mislukt dit, en dan volgt de e-mail. */
+  /* Stuurt een formulier naar het beheer en geeft het nummer terug. Lukt dat niet, dan volgt de e-mail. */
   async dien(gegevens) {
-    const antwoord = await fetch('/api/inzending', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gegevens) });
+    const antwoord = await fetch(ONTVANGER, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(gegevens) });
     if (!antwoord.ok) throw new Error(antwoord.status);
     return (await antwoord.json()).nummer;
   },
