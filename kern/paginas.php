@@ -42,6 +42,7 @@ const PAGINAS = [
     'links' => ['links.html', 'links.html', ['Links', 'Links'], ['Interessante SAP-sites.', 'Interesting SAP sites.']],
     'diensten' => ['diensten.html', 'services.html', ['Diensten', 'Services'], ['Diensten, voorwaarden en contactgegevens van Available Consultancy.', 'Services, terms and contact details of Available Consultancy.']],
     'voorwaarden' => ['voorwaarden.html', null, ['Algemene voorwaarden', ''], ['Algemene voorwaarden van Available Consultancy.', '']],
+    'privacy' => ['privacy.html', 'privacy.html', ['Privacyverklaring', 'Privacy statement'], ['Welke gegevens de SAP Expert Base bewaart, waarom, en wat uw rechten zijn.', 'Which details the SAP Expert Base keeps, why, and what your rights are.']],
     'nieuwe-vraag' => ['nieuwe-vraag.html', 'new-request.html', ['Nieuwe vraag', 'New request'], ['Plaats gratis een vraag naar een SAP-consultant.', 'Post a request for an SAP consultant, free of charge.']],
     'nieuw-aanbod' => ['nieuw-aanbod.html', 'new-profile.html', ['Nieuw aanbod', 'New profile'], ['Schrijf u gratis in als SAP-consultant.', 'Register as an SAP consultant, free of charge.']],
     'nieuw-bedrijf' => ['nieuw-bedrijf.html', 'new-company.html', ['Nieuw bedrijf', 'New company'], ['Schrijf uw bedrijf in bij de SAP Expert Base.', 'Add your company to the SAP Expert Base.']],
@@ -53,7 +54,7 @@ const MENU = ['home' => ['Home', 'Home'], 'vraag' => ['Vraag', 'Requests'], 'aan
 const NIEUW = ['nieuwe-vraag' => ['Nieuwe vraag', 'New request'], 'nieuw-aanbod' => ['Nieuw aanbod', 'New profile'], 'nieuw-bedrijf' => ['Nieuw bedrijf', 'New company']];
 /* Pagina's die in het menu onder een ander onderdeel vallen. */
 const ONDER = ['zoek-module' => 'zoeken', 'zoek-branche' => 'zoeken', 'zoek-opdracht' => 'zoeken', 'zoek-bedrijf' => 'zoeken', 'zoek-tekst' => 'zoeken',
-    'voorwaarden' => 'diensten', 'aanbod-op-vraag' => 'vraag', 'gevonden' => 'aanbod'];
+    'voorwaarden' => 'diensten', 'privacy' => 'diensten', 'aanbod-op-vraag' => 'vraag', 'gevonden' => 'aanbod'];
 const PIJL = ['eerste' => 'M5 4v12M15 4l-6 6 6 6', 'vorige' => 'm13 4-6 6 6 6', 'volgende' => 'm7 4 6 6-6 6', 'laatste' => 'M15 4v12M5 4l6 6-6 6'];
 
 /* Plakt voor elk onderdeel van een lijst een stuk HTML achter elkaar. */
@@ -488,7 +489,8 @@ HTML;
         return <<<HTML
 <form id="formulier" data-soort="$soort" data-onderwerp="$onderwerp" novalidate>
 <p class="uitleg">{$this->t('Velden met een sterretje zijn verplicht.', 'Fields with an asterisk are required.')}</p>
-$delen<div class="verstuur"><button class="knop" type="submit">{$this->t('Verstuur', 'Send')}</button><button class="tekstknop" type="reset">{$this->t('Opnieuw', 'Clear')}</button></div>
+$delen<p class="uitleg">{$this->t("Hoe wij met uw gegevens omgaan, leest u in de {$this->a('privacy', 'privacyverklaring')}.", "Read how we handle your details in the {$this->a('privacy', 'privacy statement')}.")}</p>
+<div class="verstuur"><button class="knop" type="submit">{$this->t('Verstuur', 'Send')}</button><button class="tekstknop" type="reset">{$this->t('Opnieuw', 'Clear')}</button></div>
 <div class="klaar" id="klaar" tabindex="-1" hidden><p data-klaar>$klaar {$this->mail()}.</p><button type="button" class="knop licht" id="kopieer">{$this->t('Kopieer de tekst', 'Copy the text')}</button></div>
 <div hidden><label>{$this->t('Dit veld leeg laten', 'Leave this field empty')}<input name="leeglaten" tabindex="-1" autocomplete="off"></label></div>
 </form>
@@ -841,6 +843,47 @@ HTML;
     }
 
     // ---------- Pagina's met een formulier ----------
+    /** Klopt met wat de site doet. Verandert er iets aan de formulieren, de hosting of de e-mail, pas dan ook deze tekst en de datum aan. */
+    private function p_privacy(): string
+    {
+        $li = fn(string ...$punten) => '<ul>' . elk($punten, fn($x) => "<li>$x</li>") . '</ul>';
+        $delen = [
+            'wie' => [$this->t('Wie zijn wij?', 'Who we are'), '<p>' . $this->t('De SAP Expert Base is een product van Available Consultancy, Staalstraat 46, 3572 RK Utrecht. Wij zijn verantwoordelijk voor de gegevens die u ons geeft.',
+                'The SAP Expert Base is a product of Available Consultancy, Staalstraat 46, 3572 RK Utrecht, the Netherlands. We are responsible for the details you give us.') . "</p><p>{$this->t('Vragen over uw gegevens? Mail naar', 'Questions about your details? Email')} {$this->mail()} {$this->t('of bel', 'or call')} {$this->telefoon()}.</p>"],
+            'gegevens' => [$this->t('Welke gegevens bewaren wij?', 'Which details we keep'), '<p>' . $this->t('Wij bewaren wat u zelf invult in een formulier of ons mailt:', 'We keep what you enter in a form or email to us:') . '</p>' . $li(
+                $this->t('<strong>Consultants:</strong> naam, bedrijf, adres, telefoon en e-mail, en uw ervaring, projecten, opleiding, certificaten en beschikbaarheid.', '<strong>Consultants:</strong> name, company, address, phone and email, plus your experience, projects, education, certificates and availability.'),
+                $this->t('<strong>Opdrachtgevers en bedrijven:</strong> bedrijf, contactpersoon, adres, telefoon, e-mail en homepage, en wat u vertelt over de opdracht of het bedrijf.', '<strong>Clients and companies:</strong> company, contact person, address, phone, email and homepage, plus what you tell us about the assignment or the company.'),
+                $this->t('<strong>Tegen misbruik van de formulieren:</strong> een versleuteld kenmerk van uw IP-adres, niet het adres zelf.', '<strong>To prevent misuse of the forms:</strong> an encrypted code derived from your IP address, not the address itself.'),
+            ) . '<p>' . $this->t('Alleen de velden met een sterretje zijn verplicht. Zonder die gegevens kunnen wij uw formulier niet behandelen.', 'Only the fields with an asterisk are required. Without them we cannot handle your form.') . '</p>'],
+            'op-de-site' => [$this->t('Wat komt er op de site?', 'What appears on the site'), '<p>' . $this->t('Wij bekijken elke inzending eerst zelf. Daarna kan dit in de lijsten komen:', 'We look at every submission ourselves first. After that, the following can appear in the lists:') . '</p>' . $li(
+                $this->t('<strong>Vraag:</strong> de omschrijving, de locatie, de periode, het dienstverband, de modules en de branches.', '<strong>Requests:</strong> the description, location, period, type of contract, modules and industries.'),
+                $this->t('<strong>Aanbod:</strong> uw one-liner, modules, branches, ervaring, projecten, opleiding, certificaten en beschikbaarheid. Uw naam, adres, telefoonnummer en e-mailadres komen er niet in.', '<strong>Consultants:</strong> your one-liner, modules, industries, experience, projects, education, certificates and availability. Your name, address, phone number and email address are left out.'),
+                $this->t('<strong>Bedrijven:</strong> de naam, een omschrijving, plaats, branches, modules, het aantal consultants en of u partner van SAP bent. Uw link en e-mailadres alleen als u daarvoor kiest.', '<strong>Companies:</strong> the name, a description, city, industries, modules, number of consultants and whether you are an SAP partner. Your link and email address only if you choose that option.'),
+            ) . '<p>' . $this->t('Een reactie op een vraag of op een consultant komt niet op de site.', 'A response to a request or to a consultant does not appear on the site.') . '</p>'],
+            'waarom' => [$this->t('Waarom mogen wij dat?', 'Why we are allowed to do this'), $li(
+                $this->t('Om te doen wat u met het formulier vraagt: u inschrijven, uw vraag plaatsen of u met iemand in contact brengen.', 'To do what you ask for with the form: register you, post your request or put you in touch with someone.'),
+                $this->t('Omdat wij er een gerechtvaardigd belang bij hebben, bij gegevens van contactpersonen van bedrijven en bij het tegengaan van misbruik.', 'Because we have a legitimate interest, for the details of contact persons at companies and for preventing misuse.'),
+                $this->t('Omdat de wet het vraagt, bij onze administratie.', 'Because the law requires it, for our accounts.'),
+            ) . '<p>' . $this->t('Mensen beoordelen uw gegevens. Er worden geen beslissingen automatisch genomen.', 'People assess your details. No decisions are made automatically.') . '</p>'],
+            'delen' => [$this->t('Met wie delen wij gegevens?', 'Who we share details with'), $li(
+                $this->t('Reageert u op een vraag of op een consultant, dan sturen wij uw gegevens naar die opdrachtgever of consultant.', 'If you respond to a request or to a consultant, we send your details to that client or consultant.'),
+                $this->t("Bedrijven die onze {$this->a('diensten', 'dienst')} voor nieuwe aanmeldingen afnemen, krijgen een mail over nieuwe consultants.", "Companies that use our {$this->a('diensten', 'service')} for new registrations receive an email about new consultants."),
+                $this->t('Vier bedrijven verzorgen de techniek: Vercel (de website; daarbij ziet Vercel het IP-adres van bezoekers), Neon (de database, in Frankfurt), ImprovMX (het doorsturen van e-mail) en Google (de lettertypes; uw browser haalt die daar op, waarbij Google uw IP-adres ziet).', 'Four companies provide the technology: Vercel (the website, which shows Vercel the IP address of visitors), Neon (the database, in Frankfurt), ImprovMX (email forwarding) and Google (the fonts; your browser downloads them there, which shows Google your IP address).'),
+            ) . '<p>' . $this->t('Deze vier zijn Amerikaanse bedrijven, dus gegevens kunnen ook in de Verenigde Staten terechtkomen. Vercel, Google en Databricks, het moederbedrijf van Neon, zijn aangesloten bij het EU-U.S. Data Privacy Framework. ImprovMX werkt met de modelcontracten van de Europese Commissie.',
+                'These four are American companies, so details may also end up in the United States. Vercel, Google and Databricks, the parent company of Neon, take part in the EU-U.S. Data Privacy Framework. ImprovMX uses the standard contractual clauses of the European Commission.') . '</p>'],
+            'bewaren' => [$this->t('Hoe lang bewaren wij gegevens?', 'How long we keep details'), '<p>' . $this->t('Zolang uw vraag, inschrijving of vermelding loopt. Is die niet meer actueel, dan verwijderen wij uw gegevens. Wilt u er eerder uit, dan is een mail genoeg.', 'For as long as your request, registration or listing is current. Once it no longer is, we delete your details. If you want to be removed sooner, just send us an email.') . '</p><p>'
+                . $this->t('Facturen en de afspraken die daarbij horen, bewaren wij zeven jaar. Dat vraagt de belastingwet.', 'We keep invoices and the agreements that go with them for seven years, as Dutch tax law requires.') . '</p>'],
+            'cookies' => ['Cookies', '<p>' . $this->t('Deze site plaatst geen cookies en houdt geen bezoekersstatistieken bij. Wisselt u van taal terwijl u een formulier invult, dan onthoudt uw browser even wat er al stond.', 'This site does not place cookies and does not keep visitor statistics. If you switch language while filling in a form, your browser briefly remembers what you had entered.') . '</p>'],
+            'beveiliging' => [$this->t('Hoe beveiligen wij gegevens?', 'How we protect details'), '<p>' . $this->t('De verbinding met deze site is versleuteld. Inzendingen zijn alleen te zien voor wie bij ons met een wachtwoord inlogt.', 'The connection to this site is encrypted. Submissions can only be seen by those of us who log in with a password.') . '</p>'],
+            'rechten' => [$this->t('Wat zijn uw rechten?', 'Your rights'), '<p>' . $this->t('U mag uw gegevens inzien, laten verbeteren en laten verwijderen. U mag ze ook meenemen, het gebruik laten beperken of er bezwaar tegen maken.', 'You may view your details and have them corrected or deleted. You may also take them with you, have their use restricted or object to it.')
+                . " {$this->t('Mail daarvoor naar', 'To do so, email')} {$this->mail()}. {$this->t('U krijgt binnen een maand antwoord.', 'You will receive an answer within one month.')}</p><p>"
+                . $this->t('Bent u het niet eens met hoe wij met uw gegevens omgaan? Dan kunt u een klacht indienen bij de <a href="https://www.autoriteitpersoonsgegevens.nl/" rel="noopener">Autoriteit Persoonsgegevens</a>.', 'Do you disagree with how we handle your details? You can file a complaint with the <a href="https://www.autoriteitpersoonsgegevens.nl/en" rel="noopener">Dutch Data Protection Authority</a>.') . '</p>'],
+        ];
+        return $this->opening($this->t('Privacyverklaring', 'Privacy statement'), [$this->t('Hier leest u welke gegevens wij bewaren, waarom, en wat uw rechten zijn.', 'Here you can read which details we keep, why, and what your rights are.')])
+            . "<div class=\"voorwaarden privacy\"><nav aria-label=\"{$this->t('Onderwerpen', 'Topics')}\"><ol>" . elk($delen, fn($d, $s) => "<li><a href=\"#$s\">$d[0]</a></li>") . '</ol></nav><div>'
+            . elk($delen, fn($d, $s) => "<section id=\"$s\"><h2>$d[0]</h2>$d[1]</section>\n") . "<p class=\"uitleg\">{$this->t('Versie van 29 december 2026.', 'Version of 29 December 2026.')}</p></div></div>\n";
+    }
+
     private function p_nieuwe_vraag(): string
     {
         return $this->opening($this->t('Nieuwe vraag', 'New request'), [$this->t('Met dit formulier maakt u uw vraag naar SAP-consultants kenbaar. Dat is gratis.', 'Use this form to tell us which SAP consultants you are looking for. It is free.')])
@@ -964,7 +1007,7 @@ $inhoud</main>
   <nav aria-label="{$this->t('Alle pagina’s', 'All pages')}">
     <ul>{$this->menupunten(MENU, $sleutel)}</ul>
     <ul>$zoeklinks</ul>
-    <ul>{$this->menupunten(NIEUW, $sleutel)}<li>{$this->a('voorwaarden', $this->t('Algemene voorwaarden', 'Terms and conditions (in Dutch)'))}</li></ul>
+    <ul>{$this->menupunten(NIEUW, $sleutel)}<li>{$this->a('voorwaarden', $this->t('Algemene voorwaarden', 'Terms and conditions (in Dutch)'))}</li><li>{$this->a('privacy', $this->t('Privacyverklaring', 'Privacy statement'))}</li></ul>
     <ul><li>{$this->mail()}</li><li>{$this->telefoon()}</li><li>$kvk</li></ul>
   </nav>
   <p class="merk" aria-hidden="true">$ketting<span>SAP Expert Base</span></p>
