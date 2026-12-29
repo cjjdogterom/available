@@ -1,5 +1,6 @@
 <?php
-/* Alle inzendingen in één SQLite-bestand, met de geschiedenis erbij en het wachtwoord van de beheerder. */
+/* Alle inzendingen, met de geschiedenis erbij, het wachtwoord van de beheerder en de sleutel van de geheime link.
+   Online is dat een Postgres-database, op de eigen computer een SQLite-bestand. */
 declare(strict_types=1);
 
 require_once __DIR__ . '/omzetten.php';
@@ -8,9 +9,10 @@ const SOORTEN = ['vraag', 'aanbod', 'bedrijf', 'reactie', 'interesse'];
 const STATUSSEN = ['nieuw' => 'Nieuw', 'behandeling' => 'In behandeling', 'klaar' => 'Afgehandeld', 'archief' => 'Archief'];
 const SESSIE = 12 * 3600;
 
+/* {teller} is een nummer dat vanzelf oploopt. Echte inzendingen nummeren vanaf 301. */
 const SCHEMA = <<<'SQL'
 create table if not exists inzending (
-  id integer primary key autoincrement,
+  id {teller},
   soort text not null check (soort in ('vraag', 'aanbod', 'bedrijf', 'reactie', 'interesse')),
   status text not null default 'nieuw' check (status in ('nieuw', 'behandeling', 'klaar', 'archief')),
   openbaar integer not null default 0 check (openbaar in (0, 1)),
@@ -25,7 +27,7 @@ create table if not exists inzending (
   gewijzigd text not null
 );
 create table if not exists gebeurtenis (
-  id integer primary key,
+  id {teller},
   inzending integer not null references inzending (id) on delete cascade,
   tijd text not null,
   wat text not null
@@ -33,7 +35,7 @@ create table if not exists gebeurtenis (
 create index if not exists gebeurtenis_inzending on gebeurtenis (inzending);
 create table if not exists instelling (naam text primary key, waarde text not null);
 create table if not exists sessie (sleutel text primary key, verloopt text not null);
-create table if not exists poging (wat text not null, wie text not null, tijd integer not null);
+create table if not exists poging (wat text not null, wie text not null, tijd bigint not null);
 SQL;
 
 function nu(int $later = 0): string
@@ -46,36 +48,91 @@ function naar_json(array $w): string
     return json_encode($w, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 }
 
+/** De lijsten van een site waar nog niets echts in staat, in dezelfde vorm als Opslag::voor_site(). */
+function voorbeelden(): array
+{
+    return array_map(function ($lijst) {
+        krsort($lijst);
+        return array_map(fn($id, $publiek) => ['id' => (string) $id, 'voorbeeld' => true] + $publiek, array_keys($lijst), $lijst);
+    }, [VOORBEELDEN['vraag'], VOORBEELDEN['aanbod'], VOORBEELDEN['bedrijf']]);
+}
+
 final class Opslag
 {
     private PDO $db;
+    private bool $online;
 
-    public function __construct(private string $pad)
+    /** Het adres begint met postgres://, of is het pad van een SQLite-bestand. */
+    public function __construct(string $adres)
     {
-        $nieuw = !file_exists($pad);
-        $this->db = new PDO("sqlite:$pad", options: [PDO::ATTR_TIMEOUT => 10, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-        if ($nieuw) {
-            chmod($pad, 0600);
-        }
-        $this->db->exec('pragma foreign_keys = on; pragma secure_delete = on');
-        if (!$this->waarde('pragma user_version')) {
+        $this->online = (bool) preg_match('~^postgres(ql)?://~', $adres);
+        $this->db = $this->online ? self::postgres($adres) : self::sqlite($adres);
+        $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        if (!$this->waarde($this->online ? "select to_regclass('instelling')" : "select 1 from sqlite_master where name = 'instelling'")) {
             $this->samen($this->richt_in(...));
         }
     }
 
-    /** Maakt de tabellen als ze er nog niet zijn. Een nieuwe database begint met de voorbeelden; echte inzendingen nummeren vanaf 301. */
+    private static function sqlite(string $pad): PDO
+    {
+        is_dir(dirname($pad)) || mkdir(dirname($pad), 0700);
+        $db = new PDO("sqlite:$pad", options: [PDO::ATTR_TIMEOUT => 10]);
+        chmod($pad, 0600);
+        $db->exec('pragma foreign_keys = on; pragma secure_delete = on');
+        return $db;
+    }
+
+    private static function postgres(string $adres): PDO
+    {
+        $d = parse_url($adres);
+        parse_str($d['query'] ?? '', $extra);
+        $delen = ['host' => $d['host'], 'port' => $d['port'] ?? 5432, 'dbname' => ltrim($d['path'], '/'), 'connect_timeout' => 10]
+            + array_intersect_key($extra, ['sslmode' => 1, 'channel_binding' => 1]) + ['sslmode' => 'require'];
+        if (str_ends_with($d['host'], '.neon.tech')) {  // Neon moet weten welke database het is; oudere versies van Postgres op de server geven dat niet zelf door
+            $delen['options'] = 'endpoint=' . strstr($d['host'], '.', true);
+        }
+        $dsn = 'pgsql:' . implode(';', array_map(fn($naam, $w) => "$naam=$w", array_keys($delen), $delen));
+        return new PDO($dsn, rawurldecode($d['user']), rawurldecode($d['pass'] ?? ''), [Pdo\Pgsql::ATTR_DISABLE_PREPARES => true]);
+    }
+
+    /** Maakt de tabellen. Een nieuwe database begint met de voorbeelden en een eigen geheime link. */
     private function richt_in(): void
     {
-        $this->db->exec(SCHEMA);
-        if (!$this->waarde("select 1 from sqlite_sequence where name = 'inzending'")) {
+        $this->db->exec(strtr(SCHEMA, ['{teller}' => $this->online ? 'integer generated by default as identity (start with 301) primary key' : 'integer primary key autoincrement']));
+        if ($this->instelling('sleutel') !== '') {  // iemand anders was net iets eerder
+            return;
+        }
+        if (!$this->online) {
             $this->db->exec("insert into sqlite_sequence (name, seq) values ('inzending', 300)");
-            foreach (VOORBEELDEN as $soort => $lijst) {
-                foreach ($lijst as $id => $publiek) {
-                    $this->zet_erin($soort, 'voorbeeld', $publiek, [], ['id' => $id, 'status' => 'behandeling', 'openbaar' => 1]);
-                }
+        }
+        foreach (VOORBEELDEN as $soort => $lijst) {
+            foreach ($lijst as $id => $publiek) {
+                $this->zet_erin($soort, 'voorbeeld', $publiek, [], ['id' => $id, 'status' => 'behandeling', 'openbaar' => 1]);
             }
         }
-        $this->db->exec('pragma user_version = 1');
+        $this->zet_instelling('sleutel', self::nieuwe_sleutel());
+    }
+
+    /** Neemt alles over uit een andere opslag, ook de geheime link en het wachtwoord. Dat kan alleen zolang hier nog niets eigens in staat. */
+    public function neem_over(Opslag $bron): int
+    {
+        return $this->samen(function () use ($bron) {
+            if ($this->heeft_wachtwoord() || $this->waarde("select 1 from inzending where bron <> 'voorbeeld'")) {
+                return 0;
+            }
+            $aantal = 0;
+            $this->db->exec('delete from inzending; delete from instelling');
+            foreach (['inzending', 'gebeurtenis', 'instelling'] as $tabel) {
+                foreach ($bron->doe("select * from $tabel order by 1")->fetchAll() as $rij) {
+                    $this->voeg_in($tabel, $rij);
+                    $aantal += (int) ($tabel === 'inzending');
+                }
+                if ($this->online && $tabel !== 'instelling') {
+                    $this->db->exec("select setval(pg_get_serial_sequence('$tabel', 'id'), (select greatest(300, max(id)) from $tabel))");
+                }
+            }
+            return $aantal;
+        });
     }
 
     // ---------- Database ----------
@@ -94,7 +151,7 @@ final class Opslag
     /** Voert alles in één keer uit: het lukt helemaal, of er verandert niets. */
     private function samen(callable $doe): mixed
     {
-        $this->db->exec('begin immediate');
+        $this->db->exec($this->online ? 'begin; select pg_advisory_xact_lock(301)' : 'begin immediate');  // één tegelijk
         try {
             $uit = $doe();
             $this->db->exec('commit');
@@ -109,8 +166,12 @@ final class Opslag
     private function zet_erin(string $soort, string $bron, array $publiek, array $contact, array $extra): int
     {
         $rij = ['soort' => $soort, 'bron' => $bron, 'publiek' => naar_json($publiek), 'contact' => naar_json($contact), 'gewijzigd' => nu(), ...$extra];
-        $this->doe('insert into inzending (' . implode(', ', array_keys($rij)) . ') values (' . implode(', ', array_fill(0, count($rij), '?')) . ')', array_values($rij));
-        return (int) $this->db->lastInsertId();
+        return (int) $this->voeg_in('inzending', $rij, ' returning id')->fetchColumn();
+    }
+
+    private function voeg_in(string $tabel, array $rij, string $daarna = ''): PDOStatement
+    {
+        return $this->doe("insert into $tabel (" . implode(', ', array_keys($rij)) . ') values (' . implode(', ', array_fill(0, count($rij), '?')) . ')' . $daarna, array_values($rij));
     }
 
     public function noteer(int $nummer, string $wat): void
@@ -178,10 +239,30 @@ final class Opslag
         }, ['vraag', 'aanbod', 'bedrijf']);
     }
 
-    // ---------- Wachtwoord en sessies ----------
+    // ---------- Geheime link, wachtwoord en sessies ----------
     private function instelling(string $naam): string
     {
         return (string) $this->waarde('select waarde from instelling where naam = ?', [$naam]);
+    }
+
+    /** Geeft nee als de instelling er al was en niet vervangen mocht worden. */
+    private function zet_instelling(string $naam, string $waarde, bool $vervang = true): bool
+    {
+        return (bool) $this->doe('insert into instelling (naam, waarde) values (?, ?) on conflict (naam) do ' . ($vervang ? 'update set waarde = excluded.waarde' : 'nothing'), [$naam, $waarde])->rowCount();
+    }
+
+    private static function nieuwe_sleutel(): string
+    {
+        return bin2hex(random_bytes(12));
+    }
+
+    /** De sleutel achter beheer/? in het adres. */
+    public function sleutel(bool $nieuw = false): string
+    {
+        if ($nieuw || $this->instelling('sleutel') === '') {
+            $this->zet_instelling('sleutel', self::nieuwe_sleutel(), $nieuw);
+        }
+        return $this->instelling('sleutel');
     }
 
     public function heeft_wachtwoord(): bool
@@ -194,17 +275,23 @@ final class Opslag
     {
         $waarde = password_hash(self::vast($wachtwoord), PASSWORD_DEFAULT);
         return $this->samen(function () use ($waarde, $alleen_eerste) {
-            $gelukt = $this->doe('insert or ' . ($alleen_eerste ? 'ignore' : 'replace') . " into instelling (naam, waarde) values ('wachtwoord', ?)", [$waarde])->rowCount();
+            $gelukt = $this->zet_instelling('wachtwoord', $waarde, !$alleen_eerste);
             if ($gelukt) {
                 $this->db->exec('delete from sessie');
             }
-            return (bool) $gelukt;
+            return $gelukt;
         });
     }
 
-    public function wis_wachtwoord(): void
+    /** Wist het wachtwoord. Elk herstelwoord werkt één keer, zodat het daarna geen kwaad kan als het blijft staan. */
+    public function wis_wachtwoord(string $herstelwoord): void
     {
-        $this->samen(fn() => $this->db->exec("delete from instelling where naam = 'wachtwoord'; delete from sessie; delete from poging"));
+        $this->samen(function () use ($herstelwoord) {
+            if ($this->instelling('herstelwoord') !== $herstelwoord) {
+                $this->zet_instelling('herstelwoord', $herstelwoord);
+                $this->db->exec("delete from instelling where naam = 'wachtwoord'; delete from sessie; delete from poging");
+            }
+        });
     }
 
     public function klopt(string $wachtwoord): bool

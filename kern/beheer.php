@@ -2,8 +2,6 @@
 /* Het beheer. Het adres is beheer/?<sleutel>; zonder de juiste sleutel bestaat deze pagina niet. Daarna is ook het wachtwoord nodig.
    Achter de sleutel kan een opdracht staan, bijvoorbeeld beheer/?<sleutel>&inzending/301/bewaar. Zonder opdracht komt het scherm. */
 declare(strict_types=1);
-ini_set('display_errors', '0');
-require __DIR__ . '/site.php';
 
 const MIN_WACHTWOORD = 10;
 
@@ -31,9 +29,9 @@ final class Beheer
             $wat === 'inloggen' => $this->log_in($d),
             $wat === 'uitloggen' => $this->log_uit(),
             $wat === 'wachtwoord' => $this->wijzig_wachtwoord($d),
-            $wat === 'nieuwe-link' => ['sleutel' => geheime_sleutel(nieuw: true)],
+            $wat === 'nieuwe-link' => ['sleutel' => $this->opslag->sleutel(nieuw: true)],
             $wat === 'nieuw' => $this->nieuw($d),
-            $wat === 'voorbeelden-weg' => ['aantal' => $this->opslag->voorbeelden_weg(), 'paginas' => publiceer()],
+            $wat === 'voorbeelden-weg' => ['aantal' => $this->opslag->voorbeelden_weg()],
             $soort === 'inzending' && $actie === 'bewaar' => $this->bewaar($this->inzending($nummer), $d),
             $soort === 'inzending' && $actie === 'actie' => $this->actie($this->inzending($nummer), $d),
             $soort === 'inzending' && $actie === 'verwijder' => $this->verwijder($this->inzending($nummer)),
@@ -46,11 +44,7 @@ final class Beheer
     {
         if ($wat === 'stand') {
             $this->wachtwoord_vergeten();
-            $ingelogd = $this->opslag->geldig($this->sessie);
-            if ($ingelogd) {
-                publiceer();  // na een nieuwe versie van de site staan de lijsten zo meteen weer goed
-            }
-            return ['wachtwoord' => $this->opslag->heeft_wachtwoord(), 'ingelogd' => $ingelogd];
+            return ['wachtwoord' => $this->opslag->heeft_wachtwoord(), 'ingelogd' => $this->opslag->geldig($this->sessie)];
         }
         $this->moet_ingelogd();
         if (str_starts_with($wat, 'inzending/')) {
@@ -70,7 +64,6 @@ final class Beheer
             'inzendingen' => array_map(fn($r) => array_diff_key($r, ['formulier' => 0]), $this->opslag->alles()),
             'keuzes' => ['modules' => $modules, 'branches' => $paren(BRANCHES), 'vorm' => $paren(VORMEN), 'ervaring' => $paren(ERVARING), 'aantal' => $paren(AANTALLEN), 'partner' => $paren(PARTNERS),
                 'inzet' => [['fulltime', 'Fulltime'], ['parttime', 'Parttime'], ...array_map(fn($n) => ["$n", "$n dag" . ($n > 1 ? 'en' : '') . ' per week'], range(1, 5))]],
-            'onveilig' => gegevens_in_site(),
         ];
     }
 
@@ -123,9 +116,6 @@ final class Beheer
             }
             $namen = array_intersect_key(['publiek' => 'de tekst voor de site', 'contact' => 'de contactgegevens', 'notitie' => 'de notitie'], $velden);
             $this->opslag->wijzig($rij['id'], 'Gewijzigd: ' . implode(' en ', $namen), $velden);
-            if ($rij['openbaar']) {
-                publiceer();
-            }
         }
         return $this->inzending((string) $rij['id']);
     }
@@ -148,19 +138,12 @@ final class Beheer
         } else {
             throw new Fout(400, 'Deze actie bestaat niet.');
         }
-        $na = $this->inzending((string) $rij['id']);
-        if ($na['openbaar'] !== $rij['openbaar']) {
-            publiceer();
-        }
-        return $na;
+        return $this->inzending((string) $rij['id']);
     }
 
     private function verwijder(array $rij): array
     {
         $this->opslag->verwijder($rij['id']);
-        if ($rij['openbaar']) {
-            publiceer();
-        }
         return ['verwijderd' => $rij['id']];
     }
 
@@ -174,13 +157,12 @@ final class Beheer
 
     private function koekje(string $waarde, int $duur): void
     {
-        setcookie('beheer', $waarde, ['expires' => $duur ? time() + $duur : 1, 'path' => rtrim(dirname($_SERVER['SCRIPT_NAME']), '/') . '/', 'secure' => met_https(), 'httponly' => true, 'samesite' => 'Strict']);
+        setcookie('beheer', $waarde, ['expires' => $duur ? time() + $duur : 1, 'path' => '/beheer/', 'secure' => met_https(), 'httponly' => true, 'samesite' => 'Strict']);
     }
 
     private function open_sessie(): array
     {
         $this->koekje($this->opslag->nieuwe_sessie(), SESSIE);
-        publiceer();
         return ['ingelogd' => true];
     }
 
@@ -232,31 +214,28 @@ final class Beheer
         return $this->open_sessie();
     }
 
-    /** Wachtwoord vergeten: wie bij de bestanden kan, zet in prive/ een bestand met de naam wachtwoord-vergeten. */
+    /** Wachtwoord vergeten: wie bij Vercel kan inloggen, zet daar de instelling WACHTWOORD_VERGETEN op een zelfgekozen woord. */
     private function wachtwoord_vergeten(): void
     {
-        foreach (glob(gegevensmap() . '/wachtwoord-vergeten*') as $bestand) {
-            if (!unlink($bestand)) {
-                throw new RuntimeException('Kan het bestand wachtwoord-vergeten niet weghalen.');
-            }
-            $this->opslag->wis_wachtwoord();
+        $herstelwoord = (string) getenv('WACHTWOORD_VERGETEN');
+        if ($herstelwoord !== '') {
+            $this->opslag->wis_wachtwoord($herstelwoord);
         }
     }
 }
 
 [$sleutel, $wat] = explode('&', $_SERVER['QUERY_STRING'] ?? '', 2) + ['', ''];
+try {
+    if (!hash_equals(opslag()->sleutel(), $sleutel)) {
+        bestaat_niet();
+    }
+} catch (Fout | PDOException $fout) {
+    error_log((string) $fout);
+    http_response_code(503);
+    exit('De database is niet bereikbaar. Probeer het over een minuut opnieuw.');
+}
 header('X-Robots-Tag: noindex');
 header('Referrer-Policy: same-origin');
-try {
-    $klopt = hash_equals(geheime_sleutel(), $sleutel);
-} catch (RuntimeException $fout) {
-    http_response_code(500);
-    exit($fout->getMessage());
-}
-if (!$klopt) {
-    http_response_code(404);
-    exit('Deze pagina bestaat niet.');
-}
 if (!met_https() && !op_deze_computer()) {
     header("Location: https://{$_SERVER['HTTP_HOST']}{$_SERVER['REQUEST_URI']}", true, 302);
     exit;
@@ -283,7 +262,7 @@ header("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-
 </head>
 <body>
 <header class="balk">
-  <a class="merk" href="?<?= $sleutel ?>"><img src="../img/favicon.svg" alt="" width="30" height="30"><span>SAP Expert Base <b>beheer</b></span></a>
+  <a class="merk" href="?<?= $sleutel ?>"><img src="../img/favicon.svg" alt="" width="30" height="30"><span>SAP Expert Base <b>beheer<?= op_deze_computer() ? ' op deze computer' : '' ?></b></span></a>
   <nav id="menu" hidden>
     <a href="../" target="_blank" rel="noopener">Bekijk de site</a>
     <button type="button" id="link">Geheime link</button>

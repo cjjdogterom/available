@@ -134,14 +134,14 @@ const EXTRA = <<<'CSS'
 CSS;
 
 $lees = fn(string $pad) => file_get_contents(SITE . "/$pad");
-$sjablonen = elk((new Paginas(...opslag()->voor_site()))->alle(), fn($html, $pad) => sjabloon($pad, $html));
+$sjablonen = elk((new Paginas(...voorbeelden()))->alle(), fn($html, $pad) => sjabloon($pad, $html));
 $css = vervang('~url\(\.\./img/golf\.svg\)~', fn() => 'url("data:image/svg+xml,' . rawurlencode($lees('img/golf.svg')) . '")', $lees('css/style.css')) . EXTRA;
 $js = vervang('~/\* ADRES:.*?/\* EINDE ADRES \*/\n~s', fn() => ADRES, $lees('js/main.js'));
 $js = vervang('~sessionStorage~', 'geheugen', $js, 3);
 [$letters, $icoon, $router] = [LETTERS, rawurlencode($lees('img/favicon.svg')), ROUTER];
 $doel = SITE . '/testversie/Available Consultancy testversie.html';
-@mkdir(dirname($doel));
-schrijf($doel, <<<HTML
+is_dir(dirname($doel)) || mkdir(dirname($doel));
+file_put_contents($doel, <<<HTML
 <!DOCTYPE html>
 <html lang="nl">
 <head>

@@ -40,7 +40,7 @@ const LEEG = {
 };
 
 const scherm = $('#scherm'), dialoog = $('#dialoog'), melding = $('#melding');
-let alles = [], keuzes = {}, onveilig = false, beeld = 'nieuw', soort = '', zoek = '', open = null, gewijzigd = false;
+let alles = [], keuzes = {}, beeld = 'nieuw', soort = '', zoek = '', open = null, gewijzigd = false;
 
 /* ---------- Hulp ---------- */
 const datum = (iso, metTijd) => {
@@ -170,7 +170,6 @@ function tekenLijst() {
     tekst, maak('b', {}, String(alles.filter(hoort).length)))));
   const voorbeelden = alles.filter(r => r.openbaar && r.bron === 'voorbeeld').length;
   $('.lijst').replaceChildren(...[
-    onveilig && maak('p', { className: 'uitleg' }, 'De map prive staat binnen de map van de site. Zet hem ernaast, naast httpdocs, dan kan niemand van buiten erbij.'),
     beeld === 'site' && voorbeelden && maak('div', { className: 'uitleg' }, maak('p', {}, `Er staan ${voorbeelden} voorbeelden klaar voor de site. Zodra er iets echts in een lijst staat, laat de site de voorbeelden uit die lijst weg.`),
       knop('Haal alle voorbeelden weg', haalVoorbeeldenWeg)),
     rijen.length ? maak('ul', {}, rijen.map(r => maak('li', {}, maak('a', { href: `#${r.id}`, attr: r.id === open?.id ? { 'aria-current': 'true' } : {} },
@@ -272,9 +271,9 @@ function acties(r) {
   return maak('div', { className: 'knoppen acties' }, [
     r.soort === 'reactie' && loopt && knop('Mail naar opdrachtgever', () => mailtje(r, 'opdrachtgever'), 'hoofd'),
     r.soort === 'interesse' && loopt && knop('Mail naar consultant', () => mailtje(r, 'consultant'), 'hoofd'),
-    LIJSTPAGINA[r.soort] && !r.openbaar && knop('Zet op de site', doe({ actie: 'plaats' }, 'Deze inzending staat nu op de site.'), 'hoofd'),
+    LIJSTPAGINA[r.soort] && !r.openbaar && knop('Zet op de site', doe({ actie: 'plaats' }, 'Deze inzending staat op de site. Bezoekers zien hem binnen een paar minuten.'), 'hoofd'),
     r.openbaar && knop('Haal van de site', doe({ actie: 'haal-weg' }, 'Deze inzending is van de site gehaald.')),
-    r.openbaar && maak('a', { className: 'knop', href: `../${LIJSTPAGINA[r.soort]}.html?id=${r.id}`, target: '_blank', rel: 'noopener' }, 'Bekijk op de site'),
+    r.openbaar && maak('a', { className: 'knop', href: `../${LIJSTPAGINA[r.soort]}.html?${new URLSearchParams({ id: r.id, versie: r.gewijzigd })}`, target: '_blank', rel: 'noopener' }, 'Bekijk op de site'),
     r.contact.email && knop('Mail de inzender', () => mailtje(r, 'inzender')),
     r.status === 'nieuw' && status('behandeling', 'Neem in behandeling'),
     loopt && status('klaar', 'Afgehandeld'), loopt && status('archief', 'Naar archief'),
@@ -338,7 +337,7 @@ function toonDetail(r) {
 
 /* ---------- Begin ---------- */
 async function ververs() {
-  ({ inzendingen: alles, keuzes, onveilig } = await api('inzendingen'));
+  ({ inzendingen: alles, keuzes } = await api('inzendingen'));
 }
 /* Het nummer in het adres bepaalt welke inzending openstaat; de knop Terug van de browser werkt dus ook. */
 async function volgAdres() {

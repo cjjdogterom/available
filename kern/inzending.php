@@ -1,8 +1,6 @@
 <?php
 /* Ontvangt de formulieren van de site en zet ze in het beheer. */
 declare(strict_types=1);
-ini_set('display_errors', '0');
-require __DIR__ . '/kern/site.php';
 
 antwoord(function (): array {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {

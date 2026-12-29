@@ -3,14 +3,13 @@
 /*
 !/.gitignore
 !/README.md
-!/*.html
+!/vercel.json
+!/api/
 !/css/
 !/js/
 !/img/
-!/en/
 !/beheer/
 !/kern/
-!/inzending.php
 !/*.command
 !/bouw/
 /bouw/*
