@@ -16,7 +16,7 @@ De site draait op Vercel, met PHP (`vercel-php`, zie `vercel.json`). De inzendin
 ## De database koppelen (één keer)
 
 1. Open bij Vercel het project en kies Storage, Create Database, Neon. Kies de regio Frankfurt en het gratis plan, en koppel de database aan dit project.
-2. Dubbelklik op deze computer op `Zet gegevens online.command` en plak het adres dat bij Vercel achter `DATABASE_URL` staat. De inzendingen en de geheime link van deze computer staan dan online. Dat adres is een wachtwoord: zet het nergens anders neer.
+2. Dubbelklik op deze computer op `Zet gegevens online.command`. Klik op de pagina van de database op Copy Snippet, en druk daarna in het venster op Enter. De inzendingen en de geheime link van deze computer staan dan online. In wat u kopieert zit een wachtwoord: plak het nergens anders.
 3. Kies bij Vercel onder Deployments bij de bovenste regel Redeploy. Vanaf dan gebruikt de site de database.
 4. Open de geheime link en kies een wachtwoord.
 
